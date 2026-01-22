@@ -1,0 +1,16 @@
+# See https://git-scm.com/docs/gitignore
+.idea/
+node_modules/
+coverage/
+.local
+
+# Package builds
+packages/*/dist
+packages/*/build
+
+# Turborepo
+.turbo
+
+# Changesets
+.changeset/*.md
+!.changeset/README.md
