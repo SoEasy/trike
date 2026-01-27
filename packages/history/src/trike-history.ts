@@ -1,13 +1,20 @@
-import { Action, type Blocker, type Listener, type Location } from 'history';
+import { Action, type Location } from 'history';
 import type {
-  ITrikeHistory,
+  ITrikeHistoryV4,
+  ITrikeHistoryV5,
   ITrikeLocationController,
+  TBlockerV5,
+  TBlockPromptV4,
   TControllerNavigateResult,
+  THistoryVersion,
+  TListenerV4,
+  TListenerV5,
   TNavigationDirection,
   TNavigationEvent,
   TNavigationListener,
   TNavigationResult,
   TNavigationSource,
+  TTrikeHistoryByVersion,
   TTrikeIndex,
 } from './types';
 import {
@@ -21,17 +28,23 @@ import {
   shouldReplace,
 } from './utils';
 
-export class TrikeHistory implements ITrikeHistory {
+// @ts-ignore
+export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistoryByVersion<V> {
   // Public readonly properties from History interface (getters is below)
   private _action: Action = Action.Pop;
   private _location: Location;
+
+  // Version of history package
+  private readonly version: V;
 
   // Internal state
   private _currentIndex: TTrikeIndex;
   private readonly controller: ITrikeLocationController;
 
-  // Original listeners - compatible with history
-  private readonly listeners = new Set<Listener>();
+  // Listeners for V4: (location, action) => void
+  private readonly listenersV4 = new Set<TListenerV4>();
+  // Listeners for V5: ({ location, action }) => void
+  private readonly listenersV5 = new Set<TListenerV5>();
   // Custom listeners for rich event
   private readonly navigationListeners = new Set<TNavigationListener>();
 
@@ -47,11 +60,29 @@ export class TrikeHistory implements ITrikeHistory {
   // Flag for lazy initialization of blocking entry
   private hasBlockingEntry = false;
 
-  // Block handling
-  private blockPrompt: string | boolean | null = null;
+  // Block handling for V4 (prompt-based)
+  private blockPromptV4: TBlockPromptV4 = null;
 
-  constructor(controller: ITrikeLocationController) {
+  // Block handling for V5 (blocker function)
+  private blockerV5: TBlockerV5 | null = null;
+  private unblockV5: (() => void) | null = null;
+
+  // Public versioned methods bound in constructor
+  public listen: V extends 4 ? ITrikeHistoryV4['listen'] : ITrikeHistoryV5['listen'];
+  public block: V extends 4 ? ITrikeHistoryV4['block'] : ITrikeHistoryV5['block'];
+
+  constructor(controller: ITrikeLocationController, version: V = 5 as V) {
     this.controller = controller;
+    this.version = version;
+
+    // Bind versioned methods
+    if (version === 4) {
+      this.listen = this.listenV4 as typeof this.listen;
+      this.block = this.blockV4 as typeof this.block;
+    } else {
+      this.listen = this.listenV5 as typeof this.listen;
+      this.block = this.blockV5 as typeof this.block;
+    }
 
     // Check if we're restoring from a previous session
     const currentState: unknown = window.history.state;
@@ -110,7 +141,7 @@ export class TrikeHistory implements ITrikeHistory {
   push = (path: string, state?: any): void => {
     this.ensureBlockingEntry();
 
-    if (this.blockPrompt) {
+    if (this.hasActiveBlocker()) {
       if (!this.confirmNavigation()) {
         return;
       }
@@ -184,19 +215,7 @@ export class TrikeHistory implements ITrikeHistory {
     }
     this.ensureBlockingEntry();
 
-    const targetIndex = this._currentIndex + n;
-
-    // Can't go forward beyond index 3
-    if (n > 0 && targetIndex > 3) {
-      return false;
-    }
-
-    // Can't go backward below index 1
-    if (n < 0 && targetIndex < 1) {
-      return false;
-    }
-
-    if (this.blockPrompt && n < 0) {
+    if (this.hasActiveBlocker() && n < 0) {
       if (!this.confirmNavigation()) {
         return false;
       }
@@ -225,10 +244,24 @@ export class TrikeHistory implements ITrikeHistory {
   };
 
   // Listener methods
-  listen = (listener: Listener): (() => void) => {
-    this.listeners.add(listener);
+
+  /**
+   * V5 listener: ({ location, action }) => void
+   */
+  private listenV5 = (listener: TListenerV5): (() => void) => {
+    this.listenersV5.add(listener);
     return () => {
-      this.listeners.delete(listener);
+      this.listenersV5.delete(listener);
+    };
+  };
+
+  /**
+   * V4 listener: (location, action) => void
+   */
+  private listenV4 = (listener: TListenerV4): (() => void) => {
+    this.listenersV4.add(listener);
+    return () => {
+      this.listenersV4.delete(listener);
     };
   };
 
@@ -239,14 +272,18 @@ export class TrikeHistory implements ITrikeHistory {
     };
   };
 
-  // Block navigation
-  blockV4 = (prompt?: string | boolean): (() => void) => {
-    this.blockPrompt = prompt ?? true;
+  /**
+   * V4 block: accepts prompt string/boolean or function returning string/boolean
+   * block(prompt?: string | boolean | ((location, action) => string | boolean | null))
+   */
+  private blockV4 = (prompt?: TBlockPromptV4): (() => void) => {
+    this.blockPromptV4 = prompt ?? true;
 
     const handleBeforeUnload = (e: BeforeUnloadEvent): unknown => {
-      if (this.blockPrompt) {
+      if (this.blockPromptV4) {
         e.preventDefault();
-        e.returnValue = typeof this.blockPrompt === 'string' ? this.blockPrompt : '';
+        const message = typeof this.blockPromptV4 === 'string' ? this.blockPromptV4 : '';
+        e.returnValue = message;
         return e.returnValue;
       }
     };
@@ -254,13 +291,35 @@ export class TrikeHistory implements ITrikeHistory {
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
-      this.blockPrompt = null;
+      this.blockPromptV4 = null;
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   };
 
-  block = (_blocker: Blocker): (() => void) => {
-    throw new Error('Not implemented');
+  /**
+   * V5 block: accepts blocker function with retry() capability
+   * block(blocker: (tx: { action, location, retry() }) => void)
+   */
+  private blockV5 = (blocker: TBlockerV5): (() => void) => {
+    this.blockerV5 = blocker;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent): unknown => {
+      if (this.blockerV5) {
+        e.preventDefault();
+        e.returnValue = '';
+        return e.returnValue;
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    this.unblockV5 = (): void => {
+      this.blockerV5 = null;
+      this.unblockV5 = null;
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+
+    return this.unblockV5;
   };
 
   // Create href from location
@@ -271,8 +330,14 @@ export class TrikeHistory implements ITrikeHistory {
   // Cleanup
   destroy = (): void => {
     window.removeEventListener('popstate', this.handlePopState);
-    this.listeners.clear();
+    this.listenersV4.clear();
+    this.listenersV5.clear();
     this.navigationListeners.clear();
+
+    // Clean up blockers
+    if (this.unblockV5) {
+      this.unblockV5();
+    }
   };
 
   // Private methods
@@ -340,8 +405,8 @@ export class TrikeHistory implements ITrikeHistory {
       return;
     }
 
-    // Check if navigation should be blocked by user prompt
-    if (this.blockPrompt && direction === 'back' && !this.isNavigating) {
+    // Check if navigation should be blocked
+    if (this.hasActiveBlocker() && direction === 'back' && !this.isNavigating) {
       if (!this.confirmNavigation()) {
         // Restore previous position
         const delta = this._currentIndex - newIndex;
@@ -369,10 +434,18 @@ export class TrikeHistory implements ITrikeHistory {
   };
 
   private notifyListeners = (direction: TNavigationDirection, source: TNavigationSource): void => {
-    // Notify standard location listeners
-    this.listeners.forEach((listener) => {
-      listener({ location: this._location, action: this._action });
-    });
+    // Notify standard location listeners based on version
+    if (this.version === 4) {
+      // V4: (location, action) => void
+      this.listenersV4.forEach((listener) => {
+        listener(this._location, this._action);
+      });
+    } else {
+      // V5: ({ location, action }) => void
+      this.listenersV5.forEach((listener) => {
+        listener({ location: this._location, action: this._action });
+      });
+    }
 
     // Notify navigation listeners with rich event
     if (this.previousIndex !== null && this.previousLocation !== null) {
@@ -396,19 +469,67 @@ export class TrikeHistory implements ITrikeHistory {
     }
   };
 
-  private confirmNavigation = (): boolean => {
-    if (!this.blockPrompt) {
-      return true;
+  private hasActiveBlocker = (): boolean => {
+    if (this.version === 4) {
+      return this.blockPromptV4 !== null;
+    } else {
+      return this.blockerV5 !== null;
     }
+  };
 
-    const message =
-      typeof this.blockPrompt === 'string' ? this.blockPrompt : 'Are you sure you want to leave this page?';
+  private confirmNavigation = (): boolean => {
+    if (this.version === 4) {
+      // V4: prompt-based blocking
+      if (!this.blockPromptV4) {
+        return true;
+      }
 
-    return window.confirm(message);
+      let message: string | boolean | null;
+
+      if (typeof this.blockPromptV4 === 'function') {
+        // Call the prompt function with current location and action
+        message = this.blockPromptV4(this._location, this._action);
+      } else {
+        message = this.blockPromptV4;
+      }
+
+      // null or false means don't block
+      if (message === null || message === false) {
+        return true;
+      }
+
+      const confirmMessage = typeof message === 'string' ? message : 'Are you sure you want to leave this page?';
+      return window.confirm(confirmMessage);
+    } else {
+      // V5: blocker function with retry()
+      if (!this.blockerV5) {
+        return true;
+      }
+
+      // In V5, we call the blocker and let it handle the UI
+      // The blocker must call retry() to proceed
+      // For simplicity, we return false and let blocker handle it
+      let shouldProceed = false;
+
+      const transition = {
+        action: this._action,
+        location: this._location,
+        retry: (): void => {
+          shouldProceed = true;
+        },
+      };
+
+      this.blockerV5(transition);
+
+      return shouldProceed;
+    }
   };
 }
 
-// Factory function
-export function createTrikeHistory(controller: ITrikeLocationController): ITrikeHistory {
-  return new TrikeHistory(controller);
+// Factory function with version support
+export function createTrikeHistory<V extends THistoryVersion = 5>(
+  controller: ITrikeLocationController,
+  version?: V
+): TTrikeHistoryByVersion<V> {
+  return new TrikeHistory(controller, version ?? (5 as V)) as TTrikeHistoryByVersion<V>;
 }

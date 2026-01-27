@@ -1,4 +1,25 @@
-import type { Action, Location, History as LibHistory } from 'history';
+import type { Action, Blocker, Listener, Location, History as LibHistory } from 'history';
+
+// History version support
+export type THistoryVersion = 4 | 5;
+
+// V4 listener: (location, action) => void
+export type TListenerV4 = (location: Location, action: Action) => void;
+
+// V5 listener: already defined as Listener in 'history' package
+// Listener = ({ location, action }) => void
+export type TListenerV5 = Listener;
+
+// V4 blocker: string | boolean | ((location, action) => string | boolean | null)
+export type TBlockPromptV4 =
+  | string
+  | boolean
+  | null
+  | ((location: Location, action: Action) => string | boolean | null);
+
+// V5 blocker: already defined as Blocker in 'history' package
+// Blocker = (tx: { action, location, retry() }) => void
+export type TBlockerV5 = Blocker;
 
 // TODO refactor
 // Index values for the trike history stack
@@ -100,9 +121,10 @@ export type TNavigationListener = (event: TNavigationEvent) => void;
 // Return type for navigation methods - indicates if navigation actually happened
 export type TNavigationResult = boolean;
 
-// Extended History interface with navigation events
-export interface ITrikeHistory extends Omit<LibHistory, 'go' | 'goBack' | 'goForward' | 'back' | 'forward'> {
-  // Navigation methods is overrode for getting result
+// Base History interface without listen/block (version-specific)
+interface ITrikeHistoryBase
+  extends Omit<LibHistory, 'go' | 'goBack' | 'goForward' | 'back' | 'forward' | 'listen' | 'block'> {
+  // Navigation methods overridden for getting result
   go(n: number): TNavigationResult;
   goBack(): TNavigationResult;
   back(): TNavigationResult;
@@ -114,4 +136,23 @@ export interface ITrikeHistory extends Omit<LibHistory, 'go' | 'goBack' | 'goFor
 
   // Trike-specific
   readonly currentIndex: TTrikeIndex;
+
+  // Cleanup
+  destroy(): void;
 }
+
+// V4 History interface: listen(location, action), block(prompt)
+export interface ITrikeHistoryV4 extends ITrikeHistoryBase {
+  length: number;
+  listen(listener: TListenerV4): () => void;
+  block(prompt?: TBlockPromptV4): () => void;
+}
+
+// V5 History interface: listen({ location, action }), block(blocker)
+export interface ITrikeHistoryV5 extends ITrikeHistoryBase {
+  listen(listener: TListenerV5): () => void;
+  block(blocker: TBlockerV5): () => void;
+}
+
+// Type helper to get correct interface by version
+export type TTrikeHistoryByVersion<V extends THistoryVersion> = V extends 4 ? ITrikeHistoryV4 : ITrikeHistoryV5;

@@ -1,11 +1,17 @@
 import { defineConfig } from 'vite';
-import solidPlugin from 'vite-plugin-solid';
+import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
 export default defineConfig({
-  plugins: [solidPlugin()],
+  plugins: [react()],
   server: {
     port: 3000,
+  },
+  resolve: {
+    alias: {
+      // Use source files for development hot-reload
+      '@trike/history': resolve(__dirname, '../../packages/history/src/index.ts'),
+    },
   },
   build: {
     target: 'esnext',

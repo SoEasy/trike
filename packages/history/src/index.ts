@@ -3,9 +3,20 @@ export { TrikeLocationController, createTrikeLocationController } from './trike-
 
 // Types
 export type {
+  // Version types
+  THistoryVersion,
+  TTrikeHistoryByVersion,
+  // V4 specific
+  TListenerV4,
+  TBlockPromptV4,
+  ITrikeHistoryV4,
+  // V5 specific
+  TListenerV5,
+  TBlockerV5,
+  ITrikeHistoryV5,
+  // Common
   TTrikeIndex,
   TTrikeInternalState,
-  ITrikeHistory,
   TNavigationEvent,
   TNavigationListener,
   TNavigationDirection,

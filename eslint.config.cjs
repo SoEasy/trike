@@ -97,18 +97,18 @@ module.exports = defineConfig([
           selector: 'enumMember',
           format: ['UPPER_CASE'],
         },
-        // Variables: camelCase or UPPER_SNAKE_CASE (for constants)
+        // Variables: camelCase, PascalCase (React components), or UPPER_SNAKE_CASE (constants)
         {
           selector: 'variable',
-          format: ['camelCase', 'UPPER_CASE'],
+          format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
           // Allow leading underscore for private, $ for observables
           leadingUnderscore: 'allow',
           trailingUnderscore: 'forbid',
         },
-        // Functions: camelCase
+        // Functions: camelCase or PascalCase (for React components)
         {
           selector: 'function',
-          format: ['camelCase'],
+          format: ['camelCase', 'PascalCase'],
         },
         // Parameters: camelCase
         {
