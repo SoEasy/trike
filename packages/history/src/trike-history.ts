@@ -5,7 +5,7 @@ import type {
   ITrikeLocationController,
   TBlockerV5,
   TBlockPromptV4,
-  TControllerNavigateResult,
+  TControllerGoResult,
   THistoryVersion,
   TListenerV4,
   TListenerV5,
@@ -49,13 +49,17 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
   private readonly navigationListeners = new Set<TNavigationListener>();
 
   // Navigation tracking
+  // flag indicates programm navigation
   private isNavigating = false;
   private previousIndex: TTrikeIndex | null = null;
   private previousLocation: Location | null = null;
 
   // Flag to ignore popstate during bounce-back from index 1
   private isBouncingBack = false;
-  private bouncingBackData: TControllerNavigateResult | null = null;
+  private bouncingBackData: TControllerGoResult | null = null;
+
+  // Result from onGo for programmatic navigation (used in handlePopState)
+  private pendingGoResult: TControllerGoResult | null = null;
 
   // Flag for lazy initialization of blocking entry
   private hasBlockingEntry = false;
@@ -223,8 +227,62 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
     this.savePreviousState();
     this.isNavigating = true;
-    window.history.go(n);
+
+    // Ask controller about navigation
+    const result = this.controller.onGo(n, this._currentIndex);
+
+    // Handle shouldLeaveSite scenario
+    if (result.shouldLeaveSite) {
+      this.handleLeaveSite(result);
+      return true;
+    }
+
+    // Calculate browser delta
+    const browserDelta = result.targetIndex - this._currentIndex;
+
+    if (browserDelta !== 0) {
+      // Store result for handlePopState to use
+      this.pendingGoResult = result;
+      window.history.go(browserDelta);
+    } else {
+      // Stay at the same index but cursor/location changed
+      this.updateStateWithoutNavigation(result);
+      this.isNavigating = false;
+    }
+
     return true;
+  };
+
+  private handleLeaveSite = (result: TControllerGoResult): void => {
+    // Save state at index 1, then leave
+    const trikeState = createTrikeState(1, result.controllerState);
+
+    // First go to index 1 to save state
+    if (this._currentIndex !== 1) {
+      const deltaToIndex1 = 1 - this._currentIndex;
+      // We need to save state and then leave
+      // Go to index 1, save state, then go(-1) to leave
+      this.pendingGoResult = result;
+      this.isBouncingBack = false;
+      window.history.go(deltaToIndex1);
+      // After popstate at index 1, we'll save state and go(-1)
+    } else {
+      // Already at index 1, just save and leave
+      window.history.replaceState(trikeState, '', createPath(result.targetLocation));
+      window.history.go(-1);
+    }
+  };
+
+  private updateStateWithoutNavigation = (result: TControllerGoResult): void => {
+    // Update location and state without changing browser index
+    this._location = result.targetLocation;
+    this._action = Action.Pop;
+
+    // Save controller state to browser history
+    const trikeState = createTrikeState(this._currentIndex, result.controllerState);
+    window.history.replaceState(trikeState, '', createPath(this._location));
+
+    this.notifyListeners('back', 'programmatic');
   };
 
   goBack = (): TNavigationResult => {
@@ -356,16 +414,15 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
   };
 
   private handlePopState = (event: PopStateEvent): void => {
-    // Ignore popstate during bounce-back
+    // Handle bounce-back completion
     if (this.isBouncingBack) {
-      // Сохраненные данные в стейт, переменным - null, бабам - цветы, дитям - мороженое
       const trikeState = createTrikeState(this._currentIndex, this.bouncingBackData!.controllerState);
       window.history.replaceState(trikeState, '', window.location.href);
-      this._location = this.bouncingBackData!.targetLocation!;
+      this._location = this.bouncingBackData!.targetLocation;
       this._action = Action.Pop;
       this.isBouncingBack = false;
       this.bouncingBackData = null;
-      this.notifyListeners('replace', 'programmatic');
+      this.notifyListeners('back', 'programmatic');
       return;
     }
 
@@ -380,27 +437,47 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
     const direction: TNavigationDirection = newIndex < this._currentIndex ? 'back' : 'forward';
     const source: TNavigationSource = this.isNavigating ? 'programmatic' : 'browser';
 
-    // Save previous state if not already saved (browser navigation)
+    // Handle programmatic navigation (result already computed in go())
+    if (this.isNavigating && this.pendingGoResult) {
+      const result = this.pendingGoResult;
+      this.pendingGoResult = null;
+
+      // Handle shouldLeaveSite at index 1
+      if (result.shouldLeaveSite && newIndex === 1) {
+        const trikeState = createTrikeState(1, result.controllerState);
+        window.history.replaceState(trikeState, '', createPath(result.targetLocation));
+        this.isNavigating = false;
+        // Now actually leave the site
+        window.history.go(-1);
+        return;
+      }
+
+      // Normal programmatic navigation
+      this._currentIndex = newIndex;
+      this._location = result.targetLocation;
+      this._action = Action.Pop;
+
+      const trikeState = createTrikeState(newIndex, result.controllerState);
+      window.history.replaceState(trikeState, '', createPath(this._location));
+
+      this.notifyListeners(direction, source);
+      this.isNavigating = false;
+      return;
+    }
+
+    // Browser navigation - ask controller
     if (!this.isNavigating) {
       this.savePreviousState();
     }
 
-    // Ask controller about navigation
-    let controllerResult;
-    if (direction === 'back') {
-      controllerResult = this.controller.onNavigateBack(this._currentIndex);
-    } else {
-      controllerResult = this.controller.onNavigateForward();
-    }
+    const controllerResult = this.controller.onBrowserNavigation(this._currentIndex, newIndex);
 
-    if (!controllerResult.allowToChangeIndex) {
-      // Контроллер запретил менять индекс - откатываем
-      // Для отката надо сохранить здесь в памяти состояние от контроллера и потом его засунуть в стейт браузера
+    // Check if we need to bounce back
+    if (controllerResult.targetIndex !== newIndex) {
       this.isBouncingBack = true;
       this.bouncingBackData = controllerResult;
-      const delta = this._currentIndex - newIndex;
+      const delta = controllerResult.targetIndex - newIndex;
       window.history.go(delta);
-
       this.isNavigating = false;
       return;
     }
@@ -417,7 +494,7 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
     // Update state
     this._currentIndex = newIndex;
-    this._location = controllerResult.targetLocation!;
+    this._location = controllerResult.targetLocation;
     this._action = Action.Pop;
 
     // Save controller state to browser history

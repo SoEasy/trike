@@ -25,7 +25,7 @@ export type {
   TControllerEntry,
   TControllerState,
   TControllerPushResult,
-  TControllerNavigateResult,
+  TControllerGoResult,
   TControllerOptions,
   ITrikeLocationController,
 } from './types';

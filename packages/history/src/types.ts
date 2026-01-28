@@ -45,11 +45,16 @@ export type TControllerPushResult = {
   controllerState: TControllerState;
 };
 
-// Response from controller on back/forward navigation
-export type TControllerNavigateResult = {
-  allowToChangeIndex: boolean;
+// Response from controller on go/navigation
+export type TControllerGoResult = {
   controllerState: TControllerState;
-  targetLocation: Location | null;
+  targetLocation: Location;
+  // How many steps the controller cursor actually moved
+  actualDelta: number;
+  // Target browser history index
+  targetIndex: TTrikeIndex;
+  // Should leave the site (after saving state at index=1)
+  shouldLeaveSite: boolean;
 };
 
 // Controller options
@@ -65,11 +70,11 @@ export interface ITrikeLocationController {
   // Called on replace (updates current entry)
   onReplace(location: Location): TControllerPushResult;
 
-  // Called on back navigation (popstate)
-  onNavigateBack(from: TTrikeIndex): TControllerNavigateResult;
+  // Called on programmatic go(n) navigation
+  onGo(n: number, fromIndex: TTrikeIndex): TControllerGoResult;
 
-  // Called on forward navigation (popstate)
-  onNavigateForward(): TControllerNavigateResult;
+  // Called on browser navigation (popstate without programmatic navigation)
+  onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TControllerGoResult;
 
   // Should TrikeHistory create a blocking entry?
   shouldCreateBlockingEntry(): boolean;
