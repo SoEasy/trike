@@ -1,5 +1,10 @@
 export { TrikeHistory, createTrikeHistory } from './trike-history';
-export { TrikeLocationController, createTrikeLocationController } from './trike-location-controller';
+export { LinearNavigationStore, createLinearNavigationStore } from './linear-navigation-store';
+export type {
+  TLinearNavigationEntry,
+  TLinearNavigationState,
+  TLinearNavigationStoreOptions,
+} from './linear-navigation-store';
 
 // Types
 export type {
@@ -21,11 +26,10 @@ export type {
   TNavigationListener,
   TNavigationDirection,
   TNavigationSource,
-  // Controller types
-  TControllerEntry,
-  TControllerState,
-  TControllerPushResult,
-  TControllerGoResult,
-  TControllerOptions,
-  ITrikeLocationController,
+  TNavigationResult,
+  // Navigation store types
+  TNavigationStoreState,
+  TNavigationStorePushResult,
+  TNavigationStoreGoResult,
+  ITrikeNavigationStore,
 } from './types';

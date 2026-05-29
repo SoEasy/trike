@@ -2,10 +2,11 @@ import { Action, type Location } from 'history';
 import type {
   ITrikeHistoryV4,
   ITrikeHistoryV5,
-  ITrikeLocationController,
+  ITrikeNavigationStore,
   TBlockerV5,
   TBlockPromptV4,
-  TControllerGoResult,
+  TNavigationStoreGoResult,
+  TNavigationStoreState,
   THistoryVersion,
   TListenerV4,
   TListenerV5,
@@ -28,8 +29,10 @@ import {
   shouldReplace,
 } from './utils';
 
-// @ts-ignore
-export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistoryByVersion<V> {
+export class TrikeHistory<
+  S extends TNavigationStoreState = TNavigationStoreState,
+  V extends THistoryVersion = 5,
+> {
   // Public readonly properties from History interface (getters is below)
   private _action: Action = Action.Pop;
   private _location: Location;
@@ -39,7 +42,7 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
   // Internal state
   private _currentIndex: TTrikeIndex;
-  private readonly controller: ITrikeLocationController;
+  public readonly navigationStore: ITrikeNavigationStore<S>;
 
   // Listeners for V4: (location, action) => void
   private readonly listenersV4 = new Set<TListenerV4>();
@@ -56,10 +59,10 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
   // Flag to ignore popstate during bounce-back from index 1
   private isBouncingBack = false;
-  private bouncingBackData: TControllerGoResult | null = null;
+  private bouncingBackData: TNavigationStoreGoResult<S> | null = null;
 
   // Result from onGo for programmatic navigation (used in handlePopState)
-  private pendingGoResult: TControllerGoResult | null = null;
+  private pendingGoResult: TNavigationStoreGoResult<S> | null = null;
 
   // Flag for lazy initialization of blocking entry
   private hasBlockingEntry = false;
@@ -75,8 +78,8 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
   public listen: V extends 4 ? ITrikeHistoryV4['listen'] : ITrikeHistoryV5['listen'];
   public block: V extends 4 ? ITrikeHistoryV4['block'] : ITrikeHistoryV5['block'];
 
-  constructor(controller: ITrikeLocationController, version: V = 5 as V) {
-    this.controller = controller;
+  constructor(navigationStore: ITrikeNavigationStore<S>, version: V = 5 as V) {
+    this.navigationStore = navigationStore;
     this.version = version;
 
     // Bind versioned methods
@@ -91,15 +94,15 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
     // Check if we're restoring from a previous session
     const currentState: unknown = window.history.state;
 
-    if (isTrikeState(currentState) && currentState.extra?.controller) {
+    if (isTrikeState(currentState) && currentState.navigationState) {
       // Restore from existing state
       this._currentIndex = currentState.index;
 
-      // Restore controller state
-      this.controller.resumeSession(currentState.extra.controller);
+      // Restore navigation store state
+      this.navigationStore.resumeSession(currentState.navigationState as S);
 
-      // Get location from controller
-      this._location = this.controller.currentLocation;
+      // Get location from navigation store
+      this._location = this.navigationStore.currentLocation;
 
       // Mark blocking entry as already present if index >= 2
       this.hasBlockingEntry = currentState.index >= 2;
@@ -110,12 +113,12 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
       // Create initial location from URL
       const initialLocation = createLocationFromWindowUrl(window.location);
 
-      // Initialize controller
-      const result = this.controller.initialize(initialLocation);
+      // Initialize navigation store
+      const result = this.navigationStore.initialize(initialLocation);
 
       this._location = initialLocation;
 
-      const initialState = createTrikeState(1, result.controllerState);
+      const initialState = createTrikeState(1, result.navigationState);
       window.history.replaceState(initialState, '', window.location.href);
     }
 
@@ -163,18 +166,18 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
       state,
     };
 
-    // Notify controller about push
-    const controllerResult = this.controller.onPush(newLocation);
+    // Notify navigation store about push
+    const navigationResult = this.navigationStore.onPush(newLocation);
 
     if (shouldReplace(this._currentIndex)) {
       // At max index, use replace instead of push
-      const trikeState = createTrikeState(3, controllerResult.controllerState);
+      const trikeState = createTrikeState(3, navigationResult.navigationState);
       window.history.replaceState(trikeState, '', path);
       this._action = Action.Replace;
     } else {
       // Normal push
       const newIndex = getNextIndex(this._currentIndex);
-      const trikeState = createTrikeState(newIndex, controllerResult.controllerState);
+      const trikeState = createTrikeState(newIndex, navigationResult.navigationState);
       window.history.pushState(trikeState, '', path);
       this._currentIndex = newIndex;
       this._action = Action.Push;
@@ -200,10 +203,10 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
       state,
     };
 
-    // Notify controller about replace
-    const controllerResult = this.controller.onReplace(newLocation);
+    // Notify navigation store about replace
+    const navigationResult = this.navigationStore.onReplace(newLocation);
 
-    const trikeState = createTrikeState(this._currentIndex, controllerResult.controllerState);
+    const trikeState = createTrikeState(this._currentIndex, navigationResult.navigationState);
     window.history.replaceState(trikeState, '', path);
 
     this._location = newLocation;
@@ -211,6 +214,17 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
     this.notifyListeners('replace', 'programmatic');
     this.isNavigating = false;
+  };
+
+  syncNavigationState = (): void => {
+    this.savePreviousState();
+    this._location = this.navigationStore.currentLocation;
+    this._action = Action.Replace;
+
+    const trikeState = createTrikeState(this._currentIndex, this.navigationStore.navigationState);
+    window.history.replaceState(trikeState, '', createPath(this._location));
+
+    this.notifyListeners('replace', 'programmatic');
   };
 
   go = (n: number): TNavigationResult => {
@@ -228,17 +242,18 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
     this.savePreviousState();
     this.isNavigating = true;
 
-    // Ask controller about navigation
-    const result = this.controller.onGo(n, this._currentIndex);
+    // Ask navigation store about navigation
+    const result = this.navigationStore.onGo(n, this._currentIndex);
 
-    // Handle shouldLeaveSite scenario
-    if (result.shouldLeaveSite) {
-      this.handleLeaveSite(result);
+    const targetIndex = this.getTargetIndex(result, n);
+    if (targetIndex === null) {
+      window.history.go(-1);
+      this.isNavigating = false;
       return true;
     }
 
     // Calculate browser delta
-    const browserDelta = result.targetIndex - this._currentIndex;
+    const browserDelta = targetIndex - this._currentIndex;
 
     if (browserDelta !== 0) {
       // Store result for handlePopState to use
@@ -253,33 +268,13 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
     return true;
   };
 
-  private handleLeaveSite = (result: TControllerGoResult): void => {
-    // Save state at index 1, then leave
-    const trikeState = createTrikeState(1, result.controllerState);
-
-    // First go to index 1 to save state
-    if (this._currentIndex !== 1) {
-      const deltaToIndex1 = 1 - this._currentIndex;
-      // We need to save state and then leave
-      // Go to index 1, save state, then go(-1) to leave
-      this.pendingGoResult = result;
-      this.isBouncingBack = false;
-      window.history.go(deltaToIndex1);
-      // After popstate at index 1, we'll save state and go(-1)
-    } else {
-      // Already at index 1, just save and leave
-      window.history.replaceState(trikeState, '', createPath(result.targetLocation));
-      window.history.go(-1);
-    }
-  };
-
-  private updateStateWithoutNavigation = (result: TControllerGoResult): void => {
+  private updateStateWithoutNavigation = (result: TNavigationStoreGoResult<S>): void => {
     // Update location and state without changing browser index
     this._location = result.targetLocation;
     this._action = Action.Pop;
 
-    // Save controller state to browser history
-    const trikeState = createTrikeState(this._currentIndex, result.controllerState);
+    // Save navigation store state to browser history
+    const trikeState = createTrikeState(this._currentIndex, result.navigationState);
     window.history.replaceState(trikeState, '', createPath(this._location));
 
     this.notifyListeners('back', 'programmatic');
@@ -400,15 +395,15 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
   // Private methods
   private ensureBlockingEntry = (): void => {
-    if (!this.controller.shouldCreateBlockingEntry() || this.hasBlockingEntry) {
+    if (!this.navigationStore.shouldCreateBlockingEntry() || this.hasBlockingEntry) {
       return;
     }
 
-    // Get current controller state for the blocking entry
-    const currentControllerState = this.controller.onReplace(this._location).controllerState;
+    // Get current navigation store state for the blocking entry
+    const currentNavigationState = this.navigationStore.onReplace(this._location).navigationState;
 
     this._currentIndex = 2;
-    const blockingState = createTrikeState(2, currentControllerState);
+    const blockingState = createTrikeState(2, currentNavigationState);
     window.history.pushState(blockingState, '', window.location.href);
     this.hasBlockingEntry = true;
   };
@@ -416,7 +411,7 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
   private handlePopState = (event: PopStateEvent): void => {
     // Handle bounce-back completion
     if (this.isBouncingBack) {
-      const trikeState = createTrikeState(this._currentIndex, this.bouncingBackData!.controllerState);
+      const trikeState = createTrikeState(this._currentIndex, this.bouncingBackData!.navigationState);
       window.history.replaceState(trikeState, '', window.location.href);
       this._location = this.bouncingBackData!.targetLocation;
       this._action = Action.Pop;
@@ -442,22 +437,12 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
       const result = this.pendingGoResult;
       this.pendingGoResult = null;
 
-      // Handle shouldLeaveSite at index 1
-      if (result.shouldLeaveSite && newIndex === 1) {
-        const trikeState = createTrikeState(1, result.controllerState);
-        window.history.replaceState(trikeState, '', createPath(result.targetLocation));
-        this.isNavigating = false;
-        // Now actually leave the site
-        window.history.go(-1);
-        return;
-      }
-
       // Normal programmatic navigation
       this._currentIndex = newIndex;
       this._location = result.targetLocation;
       this._action = Action.Pop;
 
-      const trikeState = createTrikeState(newIndex, result.controllerState);
+      const trikeState = createTrikeState(newIndex, result.navigationState);
       window.history.replaceState(trikeState, '', createPath(this._location));
 
       this.notifyListeners(direction, source);
@@ -465,18 +450,26 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
       return;
     }
 
-    // Browser navigation - ask controller
+    // Browser navigation - ask navigation store
     if (!this.isNavigating) {
       this.savePreviousState();
     }
 
-    const controllerResult = this.controller.onBrowserNavigation(this._currentIndex, newIndex);
+    const navigationResult = this.navigationStore.onBrowserNavigation(this._currentIndex, newIndex);
+    const requestedDelta = newIndex - this._currentIndex;
+    const targetIndex = this.getTargetIndex(navigationResult, requestedDelta);
+
+    if (targetIndex === null) {
+      window.history.go(-1);
+      this.isNavigating = false;
+      return;
+    }
 
     // Check if we need to bounce back
-    if (controllerResult.targetIndex !== newIndex) {
+    if (targetIndex !== newIndex) {
       this.isBouncingBack = true;
-      this.bouncingBackData = controllerResult;
-      const delta = controllerResult.targetIndex - newIndex;
+      this.bouncingBackData = navigationResult;
+      const delta = targetIndex - newIndex;
       window.history.go(delta);
       this.isNavigating = false;
       return;
@@ -494,15 +487,34 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 
     // Update state
     this._currentIndex = newIndex;
-    this._location = controllerResult.targetLocation;
+    this._location = navigationResult.targetLocation;
     this._action = Action.Pop;
 
-    // Save controller state to browser history
-    const trikeState = createTrikeState(newIndex, controllerResult.controllerState);
+    // Save navigation store state to browser history
+    const trikeState = createTrikeState(newIndex, navigationResult.navigationState);
     window.history.replaceState(trikeState, '', createPath(this._location));
 
     this.notifyListeners(direction, source);
     this.isNavigating = false;
+  };
+
+  private getTargetIndex = (result: TNavigationStoreGoResult<S>, requestedDelta: number): TTrikeIndex | null => {
+    if (result.actualDelta === 0) {
+      if (requestedDelta < 0 && !this.navigationStore.shouldCreateBlockingEntry() && this._currentIndex === 1) {
+        return null;
+      }
+      return this._currentIndex;
+    }
+
+    if (result.actualDelta > 0) {
+      return this.navigationStore.canGoForward ? 2 : 3;
+    }
+
+    if (this.navigationStore.canGoBack) {
+      return 2;
+    }
+
+    return this.navigationStore.shouldCreateBlockingEntry() ? 2 : 1;
   };
 
   private savePreviousState = (): void => {
@@ -604,9 +616,12 @@ export class TrikeHistory<V extends THistoryVersion = 5> implements TTrikeHistor
 }
 
 // Factory function with version support
-export function createTrikeHistory<V extends THistoryVersion = 5>(
-  controller: ITrikeLocationController,
+export function createTrikeHistory<
+  S extends TNavigationStoreState = TNavigationStoreState,
+  V extends THistoryVersion = 5,
+>(
+  navigationStore: ITrikeNavigationStore<S>,
   version?: V
 ): TTrikeHistoryByVersion<V> {
-  return new TrikeHistory(controller, version ?? (5 as V)) as TTrikeHistoryByVersion<V>;
+  return new TrikeHistory(navigationStore, version ?? (5 as V)) as TTrikeHistoryByVersion<V>;
 }

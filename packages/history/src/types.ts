@@ -26,67 +26,50 @@ export type TBlockerV5 = Blocker;
 export type TTrikeIndex = 1 | 2 | 3;
 
 // ============================================
-// Controller types
+// Navigation store types
 // ============================================
 
-// Entry in controller's history
-export type TControllerEntry = {
-  location: Location;
+export type TNavigationStoreState = object;
+
+// Response from navigation store on push/replace
+export type TNavigationStorePushResult<S extends TNavigationStoreState = TNavigationStoreState> = {
+  navigationState: S;
 };
 
-// Controller state for serialization to browser history state
-export type TControllerState = {
-  entries: Array<TControllerEntry>;
-  cursor: number;
-};
-
-// Response from controller on push/replace
-export type TControllerPushResult = {
-  controllerState: TControllerState;
-};
-
-// Response from controller on go/navigation
-export type TControllerGoResult = {
-  controllerState: TControllerState;
+// Response from navigation store on go/navigation
+export type TNavigationStoreGoResult<S extends TNavigationStoreState = TNavigationStoreState> = {
+  navigationState: S;
   targetLocation: Location;
-  // How many steps the controller cursor actually moved
+  // How many steps the navigation store cursor actually moved
   actualDelta: number;
-  // Target browser history index
-  targetIndex: TTrikeIndex;
-  // Should leave the site (after saving state at index=1)
-  shouldLeaveSite: boolean;
 };
 
-// Controller options
-export type TControllerOptions = {
-  canLeaveBack?: boolean; // default: false
-};
-
-// Controller interface
-export interface ITrikeLocationController {
+// Navigation store interface
+export interface ITrikeNavigationStore<S extends TNavigationStoreState = TNavigationStoreState> {
   // Called on push (adds entry, removes entries after cursor)
-  onPush(location: Location): TControllerPushResult;
+  onPush(location: Location): TNavigationStorePushResult<S>;
 
   // Called on replace (updates current entry)
-  onReplace(location: Location): TControllerPushResult;
+  onReplace(location: Location): TNavigationStorePushResult<S>;
 
   // Called on programmatic go(n) navigation
-  onGo(n: number, fromIndex: TTrikeIndex): TControllerGoResult;
+  onGo(n: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<S>;
 
   // Called on browser navigation (popstate without programmatic navigation)
-  onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TControllerGoResult;
+  onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TNavigationStoreGoResult<S>;
 
   // Should TrikeHistory create a blocking entry?
   shouldCreateBlockingEntry(): boolean;
 
   // Resume session from browser state
-  resumeSession(state: TControllerState): void;
+  resumeSession(state: S): void;
 
   // Initialize with initial location
-  initialize(location: Location): TControllerPushResult;
+  initialize(location: Location): TNavigationStorePushResult<S>;
 
   // Getters
   readonly currentLocation: Location;
+  readonly navigationState: S;
   readonly canGoBack: boolean;
   readonly canGoForward: boolean;
 }
@@ -94,9 +77,7 @@ export interface ITrikeLocationController {
 // Internal state stored in browser history
 export type TTrikeInternalState = {
   index: TTrikeIndex;
-  extra?: {
-    controller: TControllerState;
-  };
+  navigationState?: TNavigationStoreState;
 };
 
 // Navigation direction
@@ -138,6 +119,7 @@ interface ITrikeHistoryBase
 
   // Extended methods
   listenNavigation(listener: TNavigationListener): () => void;
+  syncNavigationState(): void;
 
   // Trike-specific
   readonly currentIndex: TTrikeIndex;

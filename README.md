@@ -29,23 +29,23 @@ yarn add @trike/history
 
 ### Available Packages
 
-- **[@trike/history](packages/history)** - Core library with history and history controllers
+- **[@trike/history](packages/history)** - Core browser history driver, NavigationStore contract, and linear store
 
 ## Quick Start
 
 ```typescript
 import {
-  createTrikeHistory,
-  createTrikeLocationController
+  createLinearNavigationStore,
+  createTrikeHistory
 } from '@trike/history';
 
-// Create controller (manages navigation entries in memory)
-const controller = createTrikeLocationController({
+// Create navigation store (manages navigation entries in memory)
+const navigationStore = createLinearNavigationStore({
   canLeaveBack: false, // prevent leaving site via back button
 });
 
 // Create history instance
-const history = createTrikeHistory(controller);
+const history = createTrikeHistory(navigationStore);
 
 // Use like standard history
 history.push('/dashboard');
@@ -70,24 +70,25 @@ a POP action without knowing which way they went.
 ### The Solution
 
 Trike maintains a virtual stack of 1-3 entries in browser history with indices `{ index: 1 | 2 | 3 }`. By tracking the
-current index, it determines navigation direction. The actual navigation history is stored in `TrikeLocationController`
-in memory and persisted to browser state.
+current index, it determines navigation direction. The actual navigation history is stored by a replaceable
+`NavigationStore` and persisted to browser state as `navigationState`.
 
 ### Architecture
 
 - **TrikeHistory** — wrapper over `window.history`, implements `History` interface from the `history` package
-- **TrikeLocationController** — stores the full navigation stack in memory, handles back/forward logic
+- **NavigationStore** — stores application navigation frames and decides the target location for push/replace/go
+- **LinearNavigationStore** — default linear implementation shipped from `@trike/history`
 
 ## Examples
 
 ### With React Router
 
 ```typescript
-import {createTrikeHistory, createTrikeLocationController} from '@trike/history';
+import {createLinearNavigationStore, createTrikeHistory} from '@trike/history';
 import {Router} from 'react-router-dom';
 
-const controller = createTrikeLocationController({canLeaveBack: false});
-const history = createTrikeHistory(controller);
+const navigationStore = createLinearNavigationStore({canLeaveBack: false});
+const history = createTrikeHistory(navigationStore);
 
 function App() {
   return (
@@ -123,15 +124,15 @@ unblock();
 
 ### History Package (@trike/history)
 
-#### `createTrikeLocationController(options?)`
+#### `createLinearNavigationStore(options?)`
 
-Creates a controller that manages navigation history in memory.
+Creates a linear navigation store that manages navigation history in memory.
 
 | Option         | Type      | Default | Description                                           |
 |----------------|-----------|---------|-------------------------------------------------------|
 | `canLeaveBack` | `boolean` | `false` | If `false`, prevents leaving the site via back button |
 
-#### `createTrikeHistory(controller)`
+#### `createTrikeHistory(navigationStore)`
 
 Creates a history instance. Returns `ITrikeHistory` which extends the standard `History` interface.
 

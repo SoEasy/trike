@@ -1,5 +1,5 @@
 import type { Path, Location as ILibLocation } from 'history';
-import type { TTrikeInternalState, TTrikeIndex, TControllerState } from './types';
+import type { TTrikeInternalState, TTrikeIndex, TNavigationStoreState } from './types';
 
 // Check if state is a valid TTrikeInternalState
 export function isTrikeState(state: unknown): state is TTrikeInternalState {
@@ -11,10 +11,10 @@ export function isTrikeState(state: unknown): state is TTrikeInternalState {
 }
 
 // Create a TTrikeInternalState with controller data
-export function createTrikeState(index: TTrikeIndex, controllerState?: TControllerState): TTrikeInternalState {
+export function createTrikeState(index: TTrikeIndex, navigationState?: TNavigationStoreState): TTrikeInternalState {
   const state: TTrikeInternalState = { index };
-  if (controllerState) {
-    state.extra = { controller: controllerState };
+  if (navigationState) {
+    state.navigationState = navigationState;
   }
   return state;
 }
