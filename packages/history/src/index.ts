@@ -5,6 +5,14 @@ export type {
   TLinearNavigationState,
   TLinearNavigationStoreOptions,
 } from './linear-navigation-store';
+export { MultiNavigationStore, createMultiNavigationStore } from './multi-navigation-store';
+export type {
+  TCreateMultiNavigationWindowOptions,
+  TMultiNavigationEntry,
+  TMultiNavigationState,
+  TMultiNavigationStoreOptions,
+  TMultiNavigationWindowState,
+} from './multi-navigation-store';
 
 // Types
 export type {

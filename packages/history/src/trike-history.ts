@@ -116,10 +116,10 @@ export class TrikeHistory<
       // Initialize navigation store
       const result = this.navigationStore.initialize(initialLocation);
 
-      this._location = initialLocation;
+      this._location = this.navigationStore.currentLocation;
 
       const initialState = createTrikeState(1, result.navigationState);
-      window.history.replaceState(initialState, '', window.location.href);
+      window.history.replaceState(initialState, '', createPath(this._location));
     }
 
     // Add popstate handler
