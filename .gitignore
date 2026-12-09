@@ -14,3 +14,7 @@ packages/*/build
 # Файлы Changesets
 .changeset/*.md
 !.changeset/README.md
+
+.agents/skills/openspec-*
+.agents/skills/.openspec-target
+.ai/LANG_PREF.local.md
