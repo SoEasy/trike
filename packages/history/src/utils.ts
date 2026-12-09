@@ -1,7 +1,7 @@
-import type { Path, Location as ILibLocation } from 'history';
-import type { TTrikeInternalState, TTrikeIndex, TNavigationStoreState } from './types';
+import type { Location as ILibLocation, Path } from 'history';
+import type { TNavigationStoreState, TTrikeIndex, TTrikeInternalState } from './types';
 
-// Check if state is a valid TTrikeInternalState
+// Проверяет, соответствует ли состояние типу TTrikeInternalState
 export function isTrikeState(state: unknown): state is TTrikeInternalState {
   if (state === null || typeof state !== 'object') {
     return false;
@@ -10,7 +10,7 @@ export function isTrikeState(state: unknown): state is TTrikeInternalState {
   return s.index === 1 || s.index === 2 || s.index === 3;
 }
 
-// Create a TTrikeInternalState with controller data
+// Создаёт TTrikeInternalState с данными хранилища навигации
 export function createTrikeState(index: TTrikeIndex, navigationState?: TNavigationStoreState): TTrikeInternalState {
   const state: TTrikeInternalState = { index };
   if (navigationState) {
@@ -19,7 +19,7 @@ export function createTrikeState(index: TTrikeIndex, navigationState?: TNavigati
   return state;
 }
 
-// Parse current window URL into Location object (state comes from controller, not browser)
+// Создаёт Location из текущего URL окна; состояние передаётся отдельно из хранилища навигации
 export function createLocationFromWindowUrl(windowLocation: Path, state?: unknown): ILibLocation {
   return {
     pathname: windowLocation.pathname,
@@ -30,20 +30,20 @@ export function createLocationFromWindowUrl(windowLocation: Path, state?: unknow
   };
 }
 
-// Generate a random key for location
+// Генерирует случайный ключ локации
 export function generateKey(): string {
   return Math.random().toString(36).substring(2, 8);
 }
 
-// Build URL from path parts
+// Собирает URL из частей пути
 export function createPath(location: Partial<Location>): string {
   const { pathname = '/', search = '', hash = '' } = location;
   return pathname + search + hash;
 }
 
-// Parse path string into location parts
+// Разбирает строку пути на части локации
 export function parsePath(path: string): Partial<Location> {
-  // TODO refactor from string parsing to `new URL`
+  // TODO: заменить разбор строки на new URL
   const result: Partial<Location> = {
     pathname: '/',
     search: '',
@@ -56,21 +56,21 @@ export function parsePath(path: string): Partial<Location> {
 
   let remaining = path;
 
-  // Extract hash
+  // Извлекает фрагмент hash
   const hashIndex = remaining.indexOf('#');
   if (hashIndex >= 0) {
     result.hash = remaining.substring(hashIndex);
     remaining = remaining.substring(0, hashIndex);
   }
 
-  // Extract search
+  // Извлекает строку запроса search
   const searchIndex = remaining.indexOf('?');
   if (searchIndex >= 0) {
     result.search = remaining.substring(searchIndex);
     remaining = remaining.substring(0, searchIndex);
   }
 
-  // Remaining is pathname
+  // Оставшаяся часть — pathname
   if (remaining) {
     result.pathname = remaining;
   }
@@ -78,9 +78,9 @@ export function parsePath(path: string): Partial<Location> {
   return result;
 }
 
-// TODO refactor below, maybe make IndexController as separated entity
+// TODO: переработать код ниже; возможно, выделить IndexController в отдельную сущность
 
-// Calculate next index for push
+// Вычисляет следующий индекс для push
 export function getNextIndex(current: TTrikeIndex): TTrikeIndex {
   if (current < 3) {
     return (current + 1) as TTrikeIndex;
@@ -88,7 +88,7 @@ export function getNextIndex(current: TTrikeIndex): TTrikeIndex {
   return 3;
 }
 
-// Determine if push should be replaced (when at max index)
+// Определяет, нужно ли заменить push на replace при достижении максимального индекса
 export function shouldReplace(current: TTrikeIndex): boolean {
   return current === 3;
 }

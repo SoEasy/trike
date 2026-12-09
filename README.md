@@ -10,7 +10,7 @@ A JavaScript routing library with easy navigation control and monitoring.
 **trike** is a browser history wrapper that solves common problems with the standard History API:
 
 - Detecting navigation direction (back/forward) on popstate events
-- Preventing users from leaving the site via the back button (`canLeaveBack` option)
+- Preventing users from leaving the site via the back button (`canLeaveGuard` option)
 - Persisting and restoring navigation history on page refresh/tab restore
 - Full compatibility with `react-router` via the `history` package interface
 
@@ -39,13 +39,13 @@ import {
   createTrikeHistory
 } from '@trike/history';
 
-// Create navigation store (manages navigation entries in memory)
-const navigationStore = createLinearNavigationStore({
-  canLeaveBack: false, // prevent leaving site via back button
-});
+// Хранилище управляет логическими записями.
+const navigationStore = createLinearNavigationStore();
 
-// Create history instance
-const history = createTrikeHistory(navigationStore);
+// Гард запрещает уход назад за начало логической истории.
+const history = createTrikeHistory(navigationStore, undefined, {
+  canLeaveGuard: () => false,
+});
 
 // Use like standard history
 history.push('/dashboard');
@@ -87,8 +87,10 @@ current index, it determines navigation direction. The actual navigation history
 import {createLinearNavigationStore, createTrikeHistory} from '@trike/history';
 import {Router} from 'react-router-dom';
 
-const navigationStore = createLinearNavigationStore({canLeaveBack: false});
-const history = createTrikeHistory(navigationStore);
+const navigationStore = createLinearNavigationStore();
+const history = createTrikeHistory(navigationStore, 4, {
+  canLeaveGuard: () => false,
+});
 
 function App() {
   return (
@@ -124,17 +126,18 @@ unblock();
 
 ### History Package (@trike/history)
 
-#### `createLinearNavigationStore(options?)`
+#### `createLinearNavigationStore()`
 
-Creates a linear navigation store that manages navigation history in memory.
+Создаёт хранилище логической истории без глобальных опций ухода с сайта.
 
-| Option         | Type      | Default | Description                                           |
-|----------------|-----------|---------|-------------------------------------------------------|
-| `canLeaveBack` | `boolean` | `false` | If `false`, prevents leaving the site via back button |
+#### `createTrikeHistory(navigationStore, version?, options?)`
 
-#### `createTrikeHistory(navigationStore)`
+Создаёт драйвер History V4 или V5 (по умолчанию V5). Необязательный
+`options.canLeaveGuard: () => boolean | Promise<boolean>` управляет уходом назад
+за начало логической истории. Без гарда уход разрешён.
 
-Creates a history instance. Returns `ITrikeHistory` which extends the standard `History` interface.
+Миграция прежнего `canLeaveBack` и поведение асинхронной проверки описаны в
+[руководстве по canLeaveGuard](docs/CAN_LEAVE_GUARD.md).
 
 **Navigation Methods:**
 
@@ -173,6 +176,14 @@ pnpm --filter @trike/history test
 # Watch mode
 pnpm test:watch
 ```
+
+Браузерный тестовый стенд запускается из корня проекта:
+
+```bash
+pnpm dev:history-test
+```
+
+После запуска откройте [стартовую страницу стенда](http://127.0.0.1:4187/previous.html).
 
 ## Development
 

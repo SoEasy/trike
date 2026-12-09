@@ -1,16 +1,16 @@
-# See https://git-scm.com/docs/gitignore
+# Справка: https://git-scm.com/docs/gitignore
 .idea/
 node_modules/
 coverage/
 .local
 
-# Package builds
+# Результаты сборки пакетов
 packages/*/dist
 packages/*/build
 
-# Turborepo
+# Кеш Turborepo
 .turbo
 
-# Changesets
+# Файлы Changesets
 .changeset/*.md
 !.changeset/README.md

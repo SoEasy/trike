@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><title>Проверка canLeaveGuard</title>
+  <style>
+    body {
+      font: 16px system-ui;
+      max-width: 1050px;
+      margin: 24px auto;
+    }
+    button {
+      margin: 4px;
+      padding: 8px;
+    }
+    pre {
+      white-space: pre-wrap;
+      background: #f3f5f7;
+      padding: 12px;
+    }
+    section {
+      display: flex;
+      gap: 12px;
+    }
+    section pre {
+      flex: 1;
+    }
+  </style>
+  <h1>Проверка canLeaveGuard</h1>
+  <p>«Браузерный» Back вызывает нативный history.back(); можно использовать и стрелку браузера.</p>
+  <button id="prepare">Подготовить /draft</button
+  ><button id="push">Push /next</button>
+  <button id="back">Программный Back</button
+  ><button id="forward">Программный Forward</button>
+  <button id="native-back">Браузерный Back</button
+  ><button id="native-forward">Браузерный Forward</button>
+  <button id="resolve-yes">Разрешить Promise</button
+  ><button id="resolve-no">Отклонить Promise</button>
+  <button id="clear">Очистить журнал</button
+  ><button id="refresh">Обновить показания</button>
+  <section>
+    <pre id="status"></pre>
+    <pre id="events"></pre>
+  </section>
+  <script type="module" src="/main.ts"></script>
+</html>

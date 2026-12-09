@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><title>Регрессии canLeaveGuard</title>
+  <style>
+    body {
+      font: 16px system-ui;
+      max-width: 1100px;
+      margin: 24px auto;
+    }
+    button,
+    select {
+      margin: 5px;
+      padding: 8px;
+    }
+    pre {
+      white-space: pre-wrap;
+      background: #f3f5f7;
+      padding: 12px;
+    }
+    section {
+      display: flex;
+      gap: 12px;
+    }
+    section pre {
+      flex: 1;
+    }
+  </style>
+  <h1>Регрессии canLeaveGuard</h1>
+  <p id="scenario"></p>
+  <label
+    >Ответ гарда
+    <select id="answer">
+      <option value="deny">Отказ</option>
+      <option value="allow">Разрешение</option>
+      <option value="async">Promise</option>
+    </select></label
+  >
+  <label><input id="block" type="checkbox" /> Блокировка beforeunload</label
+  ><br />
+  <button id="prepare">Подготовить сценарий</button
+  ><button id="back">Программный Back</button>
+  <button id="forward">Программный Forward</button
+  ><button id="yes">Разрешить Promise</button
+  ><button id="no">Отказать Promise</button>
+  <button id="clear">Очистить журнал</button
+  ><button id="refresh">Обновить показания</button>
+  <section>
+    <pre id="status"></pre>
+    <pre id="events"></pre>
+  </section>
+  <script type="module" src="/review.ts"></script>
+</html>

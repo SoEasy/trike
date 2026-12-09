@@ -29,10 +29,11 @@
     "build": "pnpm clean && pnpm build:types && pnpm api:extract && pnpm build:js",
     "typecheck": "tsc --noEmit",
     "api:extract": "api-extractor run --local",
-    "test": "vitest run",
+    "test": "vitest run && pnpm test:types",
     "test:watch": "vitest",
     "lint": "eslint src --ext .ts",
-    "lint:fix": "eslint src --ext .ts --fix"
+    "lint:fix": "eslint src --ext .ts --fix",
+    "test:types": "tsc --project tsconfig.test.json"
   },
   "devDependencies": {
     "history": "5.3.0"

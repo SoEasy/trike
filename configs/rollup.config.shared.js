@@ -4,10 +4,10 @@ import json from '@rollup/plugin-json';
 import typescript from '@rollup/plugin-typescript';
 
 /**
- * Create shared Rollup configuration for packages
- * @param {string} packageDir - Path to package directory (e.g., 'packages/core')
- * @param {Object} options - Additional options
- * @param {string[]} options.external - External dependencies (peer dependencies)
+ * Создаёт общую конфигурацию Rollup для пакетов.
+ * @param {string} packageDir - Путь к каталогу пакета, например 'packages/core'.
+ * @param {Object} options - Дополнительные настройки.
+ * @param {string[]} options.external - Внешние зависимости, предоставляемые потребителем пакета.
  * @returns {import('rollup').RollupOptions}
  */
 export function createRollupConfig(packageDir, options = {}) {
@@ -34,7 +34,7 @@ export function createRollupConfig(packageDir, options = {}) {
       }),
     ],
     external: [
-      // Peer dependencies should be external
+      // Зависимости, предоставляемые потребителем пакета, не включаются в сборку
       /@trike\/.*/,
       ...external,
     ],

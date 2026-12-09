@@ -1,10 +1,5 @@
 import type { Location } from 'history';
-import type {
-  ITrikeNavigationStore,
-  TNavigationStoreGoResult,
-  TNavigationStorePushResult,
-  TTrikeIndex,
-} from './types';
+import type { ITrikeNavigationStore, TNavigationStoreGoResult, TNavigationStorePushResult, TTrikeIndex } from './types';
 
 export type TLinearNavigationEntry = {
   location: Location;
@@ -15,17 +10,12 @@ export type TLinearNavigationState = {
   cursor: number;
 };
 
-export type TLinearNavigationStoreOptions = {
-  canLeaveBack?: boolean;
-};
-
 export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavigationState> {
   private entries: Array<TLinearNavigationEntry> = [];
   private cursor: number = -1;
-  private readonly canLeaveBack: boolean;
 
-  constructor(options: TLinearNavigationStoreOptions = {}) {
-    this.canLeaveBack = options.canLeaveBack ?? false;
+  constructor(...legacyOptions: []) {
+    rejectLegacyOptions((legacyOptions as Array<unknown>)[0]);
   }
 
   initialize(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
@@ -49,7 +39,7 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
     return { navigationState: this.navigationState };
   }
 
-  onGo(n: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+  onGo(n: number, _fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
     if (n === 0) {
       return {
         navigationState: this.navigationState,
@@ -59,19 +49,15 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
     }
 
     if (n > 0) {
-      return this.handleGoForward(n, fromIndex);
+      return this.handleGoForward(n);
     }
 
-    return this.handleGoBack(-n, fromIndex);
+    return this.handleGoBack(-n);
   }
 
   onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
     const n = toIndex > fromIndex ? 1 : -1;
     return this.onGo(n, fromIndex);
-  }
-
-  shouldCreateBlockingEntry(): boolean {
-    return !this.canLeaveBack;
   }
 
   resumeSession(state: TLinearNavigationState): void {
@@ -97,11 +83,15 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
     return this.cursor > 0;
   }
 
+  get canHandleBack(): boolean {
+    return this.canGoBack;
+  }
+
   get canGoForward(): boolean {
     return this.cursor < this.entries.length - 1;
   }
 
-  private handleGoForward(steps: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+  private handleGoForward(steps: number): TNavigationStoreGoResult<TLinearNavigationState> {
     const entriesAhead = this.entries.length - 1 - this.cursor;
 
     if (entriesAhead === 0) {
@@ -122,7 +112,7 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
     };
   }
 
-  private handleGoBack(steps: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+  private handleGoBack(steps: number): TNavigationStoreGoResult<TLinearNavigationState> {
     const entriesBehind = this.cursor;
 
     if (entriesBehind === 0) {
@@ -161,6 +151,15 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
   }
 }
 
-export function createLinearNavigationStore(options: TLinearNavigationStoreOptions = {}): LinearNavigationStore {
-  return new LinearNavigationStore(options);
+export function createLinearNavigationStore(...legacyOptions: []): LinearNavigationStore {
+  rejectLegacyOptions((legacyOptions as Array<unknown>)[0]);
+  return new LinearNavigationStore();
+}
+
+function rejectLegacyOptions(options: unknown): void {
+  if (options && typeof options === 'object' && 'canLeaveBack' in options) {
+    throw new TypeError(
+      'canLeaveBack was removed from LinearNavigationStore. Use createTrikeHistory(store, version, { canLeaveGuard: () => false }) to prevent leaving the site.'
+    );
+  }
 }

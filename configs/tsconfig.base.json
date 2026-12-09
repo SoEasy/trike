@@ -1,28 +1,28 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
-    // Target and module
+    // Целевая версия JavaScript и формат модулей
     "target": "ES5",
     "module": "ESNext",
     "lib": ["ES2015", "ES2016", "ES2017", "dom"],
 
-    // Module resolution
+    // Разрешение модулей
     "moduleResolution": "node",
     "resolveJsonModule": true,
     "esModuleInterop": true,
 
-    // Type checking
+    // Проверка типов
     "strict": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
 
-    // Emit
+    // Генерация выходных файлов
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
     "downlevelIteration": true,
 
-    // Interop constraints
+    // Ограничения совместимости модулей
     "allowSyntheticDefaultImports": true,
     "isolatedModules": true
   },

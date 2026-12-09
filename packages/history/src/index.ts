@@ -1,10 +1,6 @@
 export { TrikeHistory, createTrikeHistory } from './trike-history';
 export { LinearNavigationStore, createLinearNavigationStore } from './linear-navigation-store';
-export type {
-  TLinearNavigationEntry,
-  TLinearNavigationState,
-  TLinearNavigationStoreOptions,
-} from './linear-navigation-store';
+export type { TLinearNavigationEntry, TLinearNavigationState } from './linear-navigation-store';
 export { MultiNavigationStore, createMultiNavigationStore } from './multi-navigation-store';
 export type {
   TCreateMultiNavigationWindowOptions,
@@ -14,20 +10,22 @@ export type {
   TMultiNavigationWindowState,
 } from './multi-navigation-store';
 
-// Types
+// Типы
 export type {
-  // Version types
+  // Типы версий
   THistoryVersion,
+  TCanLeaveGuard,
+  TTrikeHistoryOptions,
   TTrikeHistoryByVersion,
-  // V4 specific
+  // Типы для V4
   TListenerV4,
   TBlockPromptV4,
   ITrikeHistoryV4,
-  // V5 specific
+  // Типы для V5
   TListenerV5,
   TBlockerV5,
   ITrikeHistoryV5,
-  // Common
+  // Общие типы
   TTrikeIndex,
   TTrikeInternalState,
   TNavigationEvent,
@@ -35,7 +33,7 @@ export type {
   TNavigationDirection,
   TNavigationSource,
   TNavigationResult,
-  // Navigation store types
+  // Типы хранилища навигации
   TNavigationStoreState,
   TNavigationStorePushResult,
   TNavigationStoreGoResult,

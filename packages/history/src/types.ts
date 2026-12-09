@@ -1,92 +1,99 @@
-import type { Action, Blocker, Listener, Location, History as LibHistory } from 'history';
+import type { Action, Blocker, History as LibHistory, Listener, Location } from 'history';
 
-// History version support
+// Гард вызывается только при попытке Back за начало логической истории.
+export type TCanLeaveGuard = () => boolean | Promise<boolean>;
+
+export type TTrikeHistoryOptions = {
+  canLeaveGuard?: TCanLeaveGuard;
+};
+
+// Поддерживаемые версии History
 export type THistoryVersion = 4 | 5;
 
-// V4 listener: (location, action) => void
+// Обработчик V4: (location, action) => void
 export type TListenerV4 = (location: Location, action: Action) => void;
 
-// V5 listener: already defined as Listener in 'history' package
-// Listener = ({ location, action }) => void
+// Обработчик V5 уже определён типом Listener в пакете history
+// Сигнатура Listener: ({ location, action }) => void
 export type TListenerV5 = Listener;
 
-// V4 blocker: string | boolean | ((location, action) => string | boolean | null)
+// Блокировка V4: string | boolean | ((location, action) => string | boolean | null)
 export type TBlockPromptV4 =
   | string
   | boolean
   | null
   | ((location: Location, action: Action) => string | boolean | null);
 
-// V5 blocker: already defined as Blocker in 'history' package
-// Blocker = (tx: { action, location, retry() }) => void
+// Обработчик блокировки V5 уже определён типом Blocker в пакете history
+// Сигнатура Blocker: (tx: { action, location, retry() }) => void
 export type TBlockerV5 = Blocker;
 
-// TODO refactor
-// Index values for the trike history stack
+// TODO: переработать
+// Значения индекса в стеке истории Trike
 export type TTrikeIndex = 1 | 2 | 3;
 
 // ============================================
-// Navigation store types
+// Типы хранилища навигации
 // ============================================
 
 export type TNavigationStoreState = object;
 
-// Response from navigation store on push/replace
+// Результат хранилища навигации при push/replace
 export type TNavigationStorePushResult<S extends TNavigationStoreState = TNavigationStoreState> = {
   navigationState: S;
 };
 
-// Response from navigation store on go/navigation
+// Результат хранилища навигации при go или браузерном переходе
 export type TNavigationStoreGoResult<S extends TNavigationStoreState = TNavigationStoreState> = {
   navigationState: S;
   targetLocation: Location;
-  // How many steps the navigation store cursor actually moved
+  // На сколько шагов фактически сдвинулся курсор хранилища навигации
   actualDelta: number;
 };
 
-// Navigation store interface
+// Интерфейс хранилища навигации
 export interface ITrikeNavigationStore<S extends TNavigationStoreState = TNavigationStoreState> {
-  // Called on push (adds entry, removes entries after cursor)
+  // Вызывается при push: добавляет запись и удаляет записи после курсора
   onPush(location: Location): TNavigationStorePushResult<S>;
 
-  // Called on replace (updates current entry)
+  // Вызывается при replace: обновляет текущую запись
   onReplace(location: Location): TNavigationStorePushResult<S>;
 
-  // Called on programmatic go(n) navigation
+  // Вызывается при программном переходе go(n)
   onGo(n: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<S>;
 
-  // Called on browser navigation (popstate without programmatic navigation)
+  // Вызывается при браузерном переходе: popstate без программной навигации
   onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TNavigationStoreGoResult<S>;
 
-  // Should TrikeHistory create a blocking entry?
-  shouldCreateBlockingEntry(): boolean;
-
-  // Resume session from browser state
+  // Восстанавливает сессию из состояния браузерной истории
   resumeSession(state: S): void;
 
-  // Initialize with initial location
+  // Инициализирует хранилище начальной локацией
   initialize(location: Location): TNavigationStorePushResult<S>;
 
-  // Getters
+  // Свойства для чтения
   readonly currentLocation: Location;
   readonly navigationState: S;
   readonly canGoBack: boolean;
+  // Любое доступное логическое действие Back; без свойства драйвер использует canGoBack.
+  readonly canHandleBack?: boolean;
   readonly canGoForward: boolean;
 }
 
-// Internal state stored in browser history
+// Внутреннее состояние, сохраняемое в браузерной истории
 export type TTrikeInternalState = {
   index: TTrikeIndex;
   navigationState?: TNavigationStoreState;
+  driverState?: { maxIndex: TTrikeIndex };
 };
 
-// Navigation direction
+// Направление навигации
 export type TNavigationDirection = 'forward' | 'back' | 'replace';
 
-// Navigation source
+// Источник навигации
 export type TNavigationSource = 'programmatic' | 'browser';
 
-// Rich navigation event
+// Расширенное событие навигации
 export type TNavigationEvent = {
   from: {
     index: TTrikeIndex;
@@ -101,45 +108,45 @@ export type TNavigationEvent = {
   action: Action;
 };
 
-// Navigation event listener
+// Обработчик события навигации
 export type TNavigationListener = (event: TNavigationEvent) => void;
 
-// Return type for navigation methods - indicates if navigation actually happened
+// Результат методов навигации: показывает, произошёл ли переход
 export type TNavigationResult = boolean;
 
-// Base History interface without listen/block (version-specific)
+// Базовый интерфейс History без listen/block, которые зависят от версии
 interface ITrikeHistoryBase
   extends Omit<LibHistory, 'go' | 'goBack' | 'goForward' | 'back' | 'forward' | 'listen' | 'block'> {
-  // Navigation methods overridden for getting result
+  // Методы навигации переопределены для возврата результата
   go(n: number): TNavigationResult;
   goBack(): TNavigationResult;
   back(): TNavigationResult;
   goForward(): TNavigationResult;
   forward(): TNavigationResult;
 
-  // Extended methods
+  // Дополнительные методы
   listenNavigation(listener: TNavigationListener): () => void;
   syncNavigationState(): void;
 
-  // Trike-specific
+  // Свойства Trike
   readonly currentIndex: TTrikeIndex;
 
-  // Cleanup
+  // Освобождение ресурсов
   destroy(): void;
 }
 
-// V4 History interface: listen(location, action), block(prompt)
+// Интерфейс History V4: listen(location, action), block(prompt)
 export interface ITrikeHistoryV4 extends ITrikeHistoryBase {
   length: number;
   listen(listener: TListenerV4): () => void;
   block(prompt?: TBlockPromptV4): () => void;
 }
 
-// V5 History interface: listen({ location, action }), block(blocker)
+// Интерфейс History V5: listen({ location, action }), block(blocker)
 export interface ITrikeHistoryV5 extends ITrikeHistoryBase {
   listen(listener: TListenerV5): () => void;
   block(blocker: TBlockerV5): () => void;
 }
 
-// Type helper to get correct interface by version
+// Вспомогательный тип для выбора интерфейса по версии
 export type TTrikeHistoryByVersion<V extends THistoryVersion> = V extends 4 ? ITrikeHistoryV4 : ITrikeHistoryV5;

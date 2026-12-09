@@ -1,12 +1,10 @@
 import { createLinearNavigationStore, createTrikeHistory } from '@trike/history';
 
-// Create navigation store with canLeaveBack option
-const navigationStore = createLinearNavigationStore({
-  canLeaveBack: false,
-});
+// Политику ухода с сайта задаёт драйвер, хранилище управляет логическими записями.
+const navigationStore = createLinearNavigationStore();
 
-// Create history with navigation store
-export const myBrowserHistory = createTrikeHistory(navigationStore, 4);
+// Создаёт экземпляр истории с выбранным хранилищем навигации
+export const myBrowserHistory = createTrikeHistory(navigationStore, 4, { canLeaveGuard: () => false });
 
 myBrowserHistory.listenNavigation((event) => {
   console.log('Custom Event', event.direction, event.source);

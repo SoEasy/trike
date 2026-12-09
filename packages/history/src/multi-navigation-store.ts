@@ -1,10 +1,5 @@
 import type { Location } from 'history';
-import type {
-  ITrikeNavigationStore,
-  TNavigationStoreGoResult,
-  TNavigationStorePushResult,
-  TTrikeIndex,
-} from './types';
+import type { ITrikeNavigationStore, TNavigationStoreGoResult, TNavigationStorePushResult, TTrikeIndex } from './types';
 
 export type TMultiNavigationEntry = {
   location: Location;
@@ -79,7 +74,9 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 
     const closedIndex = this.order.indexOf(windowId);
     delete this.windows[windowId];
-    this.order = this.order.filter((id) => id !== windowId);
+    this.order = this.order.filter((id) => {
+      return id !== windowId;
+    });
 
     if (this.activeWindowId === windowId) {
       const nextIndex = Math.min(closedIndex, this.order.length - 1);
@@ -115,7 +112,9 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 
     const activeWindow = this.getActiveWindow();
     const localLocation =
-      decoded.windowId === this.activeWindowId ? decoded.localLocation : this.decodeLocation(location, this.activeWindowId).localLocation;
+      decoded.windowId === this.activeWindowId
+        ? decoded.localLocation
+        : this.decodeLocation(location, this.activeWindowId).localLocation;
 
     activeWindow.entries = activeWindow.entries.slice(0, activeWindow.cursor + 1);
     activeWindow.entries.push({ location: localLocation });
@@ -131,13 +130,15 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     }
 
     this.replaceActiveLocation(
-      decoded.windowId === this.activeWindowId ? decoded.localLocation : this.decodeLocation(location, this.activeWindowId).localLocation
+      decoded.windowId === this.activeWindowId
+        ? decoded.localLocation
+        : this.decodeLocation(location, this.activeWindowId).localLocation
     );
 
     return { navigationState: this.navigationState };
   }
 
-  onGo(n: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<TMultiNavigationState> {
+  onGo(n: number, _fromIndex: TTrikeIndex): TNavigationStoreGoResult<TMultiNavigationState> {
     if (n === 0) {
       return this.createGoResult(0);
     }
@@ -152,10 +153,6 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TNavigationStoreGoResult<TMultiNavigationState> {
     const n = toIndex > fromIndex ? 1 : -1;
     return this.onGo(n, fromIndex);
-  }
-
-  shouldCreateBlockingEntry(): boolean {
-    return true;
   }
 
   resumeSession(state: TMultiNavigationState): void {
@@ -188,6 +185,11 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 
   get canGoBack(): boolean {
     return this.getActiveWindow().cursor > 0;
+  }
+
+  get canHandleBack(): boolean {
+    const activeWindow = this.getActiveWindow();
+    return this.canGoBack || (activeWindow.canLeaveBack && this.order.length > 1);
   }
 
   get canGoForward(): boolean {
@@ -238,7 +240,10 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     activeWindow.entries[activeWindow.cursor] = { location };
   }
 
-  private decodeLocation(location: Location, fallbackWindowId = this.activeWindowId): { windowId: string; localLocation: Location } {
+  private decodeLocation(
+    location: Location,
+    fallbackWindowId = this.activeWindowId
+  ): { windowId: string; localLocation: Location } {
     const [rawPrefix = fallbackWindowId || 'window1', ...rest] = location.pathname.split('/').filter(Boolean);
     const windowId = normalizePrefix(rawPrefix);
     const localPathname = rest.length > 0 ? `/${rest.join('/')}` : '/';

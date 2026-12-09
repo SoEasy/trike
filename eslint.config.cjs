@@ -1,6 +1,6 @@
 /**
- * ESLint configuration for bridge-kit
- * Enforces code style rules from .claude/CODESTYLE.md
+ * Конфигурация ESLint для Trike.
+ * Применяет правила стиля кода из .claude/CODESTYLE.md.
  */
 
 const { defineConfig, globalIgnores } = require('eslint/config');
@@ -45,10 +45,10 @@ module.exports = defineConfig([
 
     rules: {
       // ============================================
-      // NAMING CONVENTIONS (from CODESTYLE.md)
+      // ПРАВИЛА ИМЕНОВАНИЯ (из CODESTYLE.md)
       // ============================================
 
-      // Enforce camelCase for variables and functions
+      // Требовать camelCase для переменных и функций
       camelcase: [
         'error',
         {
@@ -56,20 +56,20 @@ module.exports = defineConfig([
           ignoreDestructuring: false,
           ignoreImports: false,
           ignoreGlobals: false,
-          // Allow leading underscore for private members
+          // Разрешать начальное подчёркивание для приватных членов
           allow: ['^_[a-z][a-zA-Z0-9]*$'],
         },
       ],
 
-      // Enforce PascalCase for classes
+      // Требовать PascalCase для классов
       '@typescript-eslint/naming-convention': [
         'error',
-        // Classes: PascalCase
+        // Классы: PascalCase
         {
           selector: 'class',
           format: ['PascalCase'],
         },
-        // Interfaces: IPascalCase (prefix I)
+        // Интерфейсы: IPascalCase с префиксом I
         {
           selector: 'interface',
           format: ['PascalCase'],
@@ -78,7 +78,7 @@ module.exports = defineConfig([
             match: true,
           },
         },
-        // Types: TPascalCase (prefix T)
+        // Типы: TPascalCase с префиксом T
         {
           selector: 'typeAlias',
           format: ['PascalCase'],
@@ -87,49 +87,49 @@ module.exports = defineConfig([
             match: true,
           },
         },
-        // Enums: PascalCase (singular)
+        // Перечисления: PascalCase, единственное число
         {
           selector: 'enum',
           format: ['PascalCase'],
         },
-        // Enum members: UPPER_SNAKE_CASE
+        // Члены перечислений: UPPER_SNAKE_CASE
         {
           selector: 'enumMember',
           format: ['UPPER_CASE'],
         },
-        // Variables: camelCase, PascalCase (React components), or UPPER_SNAKE_CASE (constants)
+        // Переменные: camelCase, PascalCase для компонентов React, UPPER_SNAKE_CASE для констант
         {
           selector: 'variable',
           format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
-          // Allow leading underscore for private, $ for observables
+          // Разрешать начальное подчёркивание для приватных переменных и $ для наблюдаемых значений
           leadingUnderscore: 'allow',
           trailingUnderscore: 'forbid',
         },
-        // Functions: camelCase or PascalCase (for React components)
+        // Функции: camelCase или PascalCase для компонентов React
         {
           selector: 'function',
           format: ['camelCase', 'PascalCase'],
         },
-        // Parameters: camelCase
+        // Параметры: camelCase
         {
           selector: 'parameter',
           format: ['camelCase'],
           leadingUnderscore: 'allow',
         },
-        // Methods: camelCase
+        // Методы: camelCase
         {
           selector: 'method',
           format: ['camelCase'],
           leadingUnderscore: 'allow',
         },
-        // Private methods/properties: _camelCase (optional underscore)
+        // Приватные методы и свойства: _camelCase; подчёркивание необязательно
         {
           selector: 'memberLike',
           modifiers: ['private'],
           format: ['camelCase'],
-          leadingUnderscore: 'allow', // Changed from 'require' to 'allow'
+          leadingUnderscore: 'allow', // Подчёркивание разрешено, но не обязательно
         },
-        // Boolean variables: should start with is/has/have/are
+        // Логические переменные должны начинаться с is/has/have/are
         {
           selector: 'variable',
           types: ['boolean'],
@@ -139,13 +139,13 @@ module.exports = defineConfig([
       ],
 
       // ============================================
-      // TYPE SAFETY (from CODESTYLE.md)
+      // БЕЗОПАСНОСТЬ ТИПОВ (из CODESTYLE.md)
       // ============================================
 
-      // Disallow any, prefer unknown
+      // Запретить any, предпочитать unknown
       '@typescript-eslint/no-explicit-any': 'error',
 
-      // Require explicit return types on functions
+      // Требовать явные типы возвращаемых значений функций
       '@typescript-eslint/explicit-function-return-type': [
         'error',
         {
@@ -156,17 +156,17 @@ module.exports = defineConfig([
         },
       ],
 
-      // Require explicit return types on class methods
-      // Disabled: Not required for public members
+      // Требовать явные модификаторы доступа членов класса
+      // Отключено: для публичных членов модификатор необязателен
       '@typescript-eslint/explicit-member-accessibility': 'off',
 
-      // Prefer optional chaining
+      // Предпочитать цепочки с оператором ?.
       '@typescript-eslint/prefer-optional-chain': 'error',
 
-      // Disallow non-null assertions
+      // Запретить утверждения об отсутствии null через оператор !
       '@typescript-eslint/no-non-null-assertion': 'warn',
 
-      // Require void for functions that don't return values
+      // Контролировать использование выражений, возвращающих void
       '@typescript-eslint/no-confusing-void-expression': [
         'error',
         {
@@ -176,33 +176,33 @@ module.exports = defineConfig([
       ],
 
       // ============================================
-      // LOGICAL OPERATORS (from CODESTYLE.md)
+      // ЛОГИЧЕСКИЕ ОПЕРАТОРЫ (из CODESTYLE.md)
       // ============================================
 
-      // Require curly braces for all control statements
+      // Требовать фигурные скобки во всех управляющих конструкциях
       curly: ['error', 'all'],
 
-      // Disallow unnecessary semicolons
+      // Запретить лишние точки с запятой
       'no-extra-semi': 'error',
 
-      // Enforce consistent brace style
+      // Требовать единый стиль фигурных скобок
       'brace-style': ['error', '1tbs', { allowSingleLine: false }],
 
       // ============================================
-      // FUNCTIONS AND ARGUMENTS (from CODESTYLE.md)
+      // ФУНКЦИИ И АРГУМЕНТЫ (из CODESTYLE.md)
       // ============================================
 
-      // Warn when function has more than 3 parameters (suggest object)
+      // Предупреждать, если параметров больше трёх; предлагать объект параметров
       'max-params': ['warn', 3],
 
       // ============================================
-      // IMPORTS (from CODESTYLE.md)
+      // ИМПОРТЫ (из CODESTYLE.md)
       // ============================================
 
-      // No duplicate imports
+      // Запретить повторные импорты
       'no-duplicate-imports': 'error',
 
-      // Sort imports
+      // Сортировать импорты
       'sort-imports': [
         'warn',
         {
@@ -214,10 +214,10 @@ module.exports = defineConfig([
       ],
 
       // ============================================
-      // CODE QUALITY (from CODESTYLE.md)
+      // КАЧЕСТВО КОДА (из CODESTYLE.md)
       // ============================================
 
-      // Disallow magic numbers (except common ones)
+      // Запретить магические числа, кроме общеупотребительных
       '@typescript-eslint/no-magic-numbers': [
         'warn',
         {
@@ -231,7 +231,7 @@ module.exports = defineConfig([
         },
       ],
 
-      // Enforce single responsibility (complexity limits)
+      // Поддерживать принцип единственной ответственности через ограничения сложности
       complexity: ['warn', 10],
       'max-lines-per-function': [
         'warn',
@@ -242,7 +242,7 @@ module.exports = defineConfig([
         },
       ],
 
-      // No unused variables
+      // Запретить неиспользуемые переменные
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
@@ -252,42 +252,42 @@ module.exports = defineConfig([
         },
       ],
 
-      // Prefer const over let
+      // Предпочитать const вместо let
       'prefer-const': 'error',
 
-      // No var
+      // Запретить var
       'no-var': 'error',
 
       // ============================================
-      // COMMENTS (from CODESTYLE.md)
+      // КОММЕНТАРИИ (из CODESTYLE.md)
       // ============================================
 
-      // Require JSDoc for public class members
-      'jsdoc/require-jsdoc': 'off', // Would require jsdoc plugin
+      // Требовать JSDoc для публичных членов класса
+      'jsdoc/require-jsdoc': 'off', // Для включения нужен плагин jsdoc
 
       // ============================================
-      // BEST PRACTICES
+      // РЕКОМЕНДАЦИИ
       // ============================================
 
-      // No console.log in production
+      // Запретить console.log в рабочей версии
       'no-console': ['warn', { allow: ['warn', 'error'] }],
 
-      // Prefer === over ==
+      // Предпочитать === вместо ==
       eqeqeq: ['error', 'always'],
 
-      // No eval
+      // Запретить eval
       'no-eval': 'error',
 
-      // No implied eval
+      // Запретить неявный eval
       'no-implied-eval': 'error',
 
-      // No return await (use return directly)
+      // Запретить return await; возвращать результат напрямую
       '@typescript-eslint/return-await': ['error', 'never'],
 
-      // Consistent return
-      'consistent-return': 'off', // TypeScript handles this
+      // Требовать согласованные возвращаемые значения
+      'consistent-return': 'off', // Это проверяет TypeScript
 
-      // No empty functions
+      // Запретить пустые функции
       '@typescript-eslint/no-empty-function': [
         'error',
         {
@@ -295,23 +295,23 @@ module.exports = defineConfig([
         },
       ],
 
-      // Prefer template literals
+      // Предпочитать шаблонные строки
       'prefer-template': 'error',
 
-      // No unnecessary concatenation
+      // Запретить лишнюю конкатенацию
       'no-useless-concat': 'error',
 
-      // Arrow function style
+      // Стиль стрелочных функций
       'arrow-body-style': ['error', 'always'],
 
-      // Object shorthand
+      // Сокращённая запись свойств объекта
       'object-shorthand': ['error', 'always'],
 
       // ============================================
-      // TYPESCRIPT SPECIFIC
+      // ПРАВИЛА TYPESCRIPT
       // ============================================
 
-      // Consistent type imports
+      // Требовать единый стиль импорта типов
       '@typescript-eslint/consistent-type-imports': [
         'error',
         {
@@ -320,28 +320,28 @@ module.exports = defineConfig([
         },
       ],
 
-      // Consistent type exports
+      // Требовать единый стиль экспорта типов
       '@typescript-eslint/consistent-type-exports': 'error',
 
-      // No redundant type constituents
-      // Disabled: False positives with complex conditional types
+      // Запретить избыточные составляющие типов
+      // Отключено из-за ложных срабатываний на сложных условных типах
       '@typescript-eslint/no-redundant-type-constituents': 'off',
 
-      // Prefer enum over string literal type (align with CODESTYLE.md)
+      // Требовать явные начальные значения членов enum в соответствии с CODESTYLE.md
       '@typescript-eslint/prefer-enum-initializers': 'error',
 
-      // Array type style (Array<T> over T[])
+      // Стиль типов массивов: Array<T> вместо T[]
       '@typescript-eslint/array-type': ['error', { default: 'generic' }],
 
-      // Consistent generic constructors
+      // Требовать единый стиль конструкторов обобщённых типов
       '@typescript-eslint/consistent-generic-constructors': ['error', 'constructor'],
 
-      // Method signature style
+      // Стиль сигнатур методов
       '@typescript-eslint/method-signature-style': ['error', 'method'],
     },
   },
 
-  // Global ignores
+  // Общие исключения
   globalIgnores([
     '**/dist',
     '**/build',

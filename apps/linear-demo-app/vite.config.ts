@@ -9,7 +9,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      // Use source files for development hot-reload
+      // Использует исходники для горячей перезагрузки при разработке
       '@trike/history': resolve(__dirname, '../../packages/history/src/index.ts'),
     },
   },

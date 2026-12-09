@@ -17,6 +17,7 @@
     "clean": "turbo run clean",
     "dev:linear": "turbo run dev --filter=@trike/demo-linear",
     "dev:multi": "turbo run dev --filter=@trike/demo-multi",
+    "dev:history-test": "pnpm --filter @trike/demo-linear exec vite ../../packages/history/test/browser --host 127.0.0.1 --port 4187 --strictPort",
     "dev:stack": "turbo run dev --filter=@trike/demo-stack",
     "changeset": "changeset",
     "version-packages": "changeset version",
