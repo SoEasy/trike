@@ -3,8 +3,10 @@ import { createLinearNavigationStore, createTrikeHistory } from '../../src';
 
 const input = (id: string) => document.querySelector<HTMLInputElement>(id)!;
 let activeVersion: 4 | 5 = 5;
+const guardDisabled = new URLSearchParams(location.search).get('guard') === 'none';
+const options = guardDisabled ? {} : { canLeaveGuard: () => false };
 let store = createLinearNavigationStore();
-let history = createTrikeHistory(store, 5, { canLeaveGuard: () => false });
+let history = createTrikeHistory(store, 5, options);
 let calls: unknown[] = [];
 let confirmCalls = 0;
 window.confirm = () => {
@@ -28,7 +30,10 @@ function install() {
     unblock = history.block((tx) => {
       calls.push({ location: tx.location, action: tx.action, state: store.navigationState });
       retry = tx.retry;
-      if (decision === 'allow') { unblock?.(); tx.retry(); }
+      if (decision === 'allow') {
+        unblock?.();
+        tx.retry();
+      }
       render();
     });
   }
@@ -41,6 +46,8 @@ function render() {
       index: history.currentIndex,
       location: history.location,
       state: store.navigationState,
+      nativeState: window.history.state,
+      guardDisabled,
       calls,
       confirmCalls,
       events,
@@ -54,7 +61,7 @@ function reset() {
   history.destroy();
   store = createLinearNavigationStore();
   activeVersion = Number(input('#version').value) as 4 | 5;
-  history = createTrikeHistory(store, activeVersion as 5, { canLeaveGuard: () => false });
+  history = createTrikeHistory(store, activeVersion as 5, options);
   calls = [];
   retry = undefined;
   confirmCalls = 0;
@@ -89,9 +96,15 @@ on('#clear', () => {
   confirmCalls = 0;
   events = [];
 });
-on('#unblock', () => { unblock?.(); unblock = undefined; });
+on('#unblock', () => {
+  unblock?.();
+  unblock = undefined;
+});
 on('#retry', () => retry?.());
-on('#retry-twice', () => { retry?.(); retry?.(); });
+on('#retry-twice', () => {
+  retry?.();
+  retry?.();
+});
 on('#refresh', render);
 window.addEventListener('popstate', () => setTimeout(render, 50));
 reset();
