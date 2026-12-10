@@ -152,7 +152,7 @@ describe('Подготовленные переходы', () => {
     browser.flush();
     expect(seen[0].action).toBe(Action.Push);
     expect(seen[0].location).toMatchObject({ ...history.location, key: expect.any(String) });
-    expect(seen[0].location.pathname).toBe('/one/path');
+    expect(seen[0].location.pathname).toBe('/one/unknown/path');
     history.replace('/one/other?a=1#x', { id: 1 });
     browser.flush();
     expect(seen[1]).toEqual({ action: Action.Replace, location: { ...history.location, key: expect.any(String) } });

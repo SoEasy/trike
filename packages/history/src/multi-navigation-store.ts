@@ -184,7 +184,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     const localLocation =
       decoded.windowId === this.activeWindowId
         ? decoded.localLocation
-        : this.decodeLocation(location, this.activeWindowId).localLocation;
+        : { ...location, pathname: location.pathname ?? '/' };
 
     activeWindow.entries = activeWindow.entries.slice(0, activeWindow.cursor + 1);
     activeWindow.entries.push({ location: localLocation });
@@ -202,7 +202,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     this.replaceActiveLocation(
       decoded.windowId === this.activeWindowId
         ? decoded.localLocation
-        : this.decodeLocation(location, this.activeWindowId).localLocation
+        : { ...location, pathname: location.pathname ?? '/' }
     );
 
     return { navigationState: this.navigationState };
@@ -373,7 +373,7 @@ function createLocalLocation(pathname: string): Location {
 }
 
 function encodeWindowLocation(prefix: string, location: Location): Location {
-  const localPathname = location.pathname === '/' ? '' : location.pathname.replace(/^\/+/, '/');
+  const localPathname = !location.pathname || location.pathname === '/' ? '' : `/${location.pathname.replace(/^\/+/, '')}`;
 
   return {
     ...location,
