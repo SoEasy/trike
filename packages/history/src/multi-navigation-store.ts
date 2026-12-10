@@ -319,7 +319,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     location: Location,
     fallbackWindowId = this.activeWindowId
   ): { windowId: string; localLocation: Location } {
-    const [rawPrefix = fallbackWindowId || 'window1', ...rest] = location.pathname.split('/').filter(Boolean);
+    const [rawPrefix = fallbackWindowId || 'window1', ...rest] = (location.pathname ?? '').split('/').filter(Boolean);
     const windowId = normalizePrefix(rawPrefix);
     const localPathname = rest.length > 0 ? `/${rest.join('/')}` : '/';
 

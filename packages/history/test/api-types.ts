@@ -1,5 +1,8 @@
 import { createLinearNavigationStore, createTrikeHistory, TrikeHistory } from '../src';
 import type { History as HistoryV4 } from 'history-v4';
+import type { History as HistoryV5 } from 'history';
+import { createElement } from 'react';
+import { Router } from 'react-router-dom';
 import type {
   ITrikeHistoryV4,
   ITrikeHistoryV5,
@@ -41,7 +44,20 @@ export function checkPublicTypes(store: ITrikeNavigationStore) {
   b.block(() => null);
   b.block(() => {});
   const historyV4: HistoryV4 = b;
+  const historyV5: HistoryV5 = e;
+  createElement(Router, { history: d });
+  for (const history of [b, d]) {
+    history.push('/orders', { id: 1 });
+    history.replace({ pathname: '/orders', state: { id: 2 } });
+  }
+  for (const history of [a, e]) {
+    history.push('/orders', { id: 1 });
+    history.replace({ search: '?page=2' }, { id: 2 });
+    // @ts-expect-error V5 не принимает state внутри объекта назначения.
+    history.push({ pathname: '/orders', state: { id: 2 } });
+  }
   void historyV4;
+  void historyV5;
   const results: boolean[] = [c.back(), c.goBack(), c.go(-1), d.forward(), e.goForward()];
   // @ts-expect-error Глобальная опция удалена, нужен третий параметр драйвера.
   createLinearNavigationStore({ canLeaveBack: false });

@@ -1,4 +1,6 @@
-import type { Action, Blocker, History as LibHistory, Listener, Location } from 'history';
+import type { Action, Blocker, History as LibHistory, Listener, Location, To } from 'history';
+
+export type TLocationDestinationV4 = string | (Partial<Location> & { state?: unknown });
 
 // Гард вызывается только при попытке Back за начало логической истории.
 export type TCanLeaveGuard = () => boolean | Promise<boolean>;
@@ -135,7 +137,7 @@ export type TNavigationResult = boolean;
 
 // Базовый интерфейс History без listen/block, которые зависят от версии
 interface ITrikeHistoryBase
-  extends Omit<LibHistory, 'go' | 'goBack' | 'goForward' | 'back' | 'forward' | 'listen' | 'block'> {
+  extends Omit<LibHistory, 'go' | 'goBack' | 'goForward' | 'back' | 'forward' | 'listen' | 'block' | 'push' | 'replace'> {
   // Методы навигации переопределены для возврата результата
   go(n: number): TNavigationResult;
   goBack(): TNavigationResult;
@@ -157,12 +159,16 @@ interface ITrikeHistoryBase
 // Интерфейс History V4: listen(location, action), block(prompt)
 export interface ITrikeHistoryV4 extends ITrikeHistoryBase {
   length: number;
+  push(to: TLocationDestinationV4, state?: unknown): void;
+  replace(to: TLocationDestinationV4, state?: unknown): void;
   listen(listener: TListenerV4): () => void;
   block(prompt?: TBlockPromptV4): () => void;
 }
 
 // Интерфейс History V5: listen({ location, action }), block(blocker)
 export interface ITrikeHistoryV5 extends ITrikeHistoryBase {
+  push(to: To, state?: unknown): void;
+  replace(to: To, state?: unknown): void;
   listen(listener: TListenerV5): () => void;
   block(blocker: TBlockerV5): () => void;
 }

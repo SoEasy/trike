@@ -10,6 +10,7 @@ import type {
   THistoryVersion,
   TListenerV4,
   TListenerV5,
+  TLocationDestinationV4,
   TNavigationDirection,
   TNavigationEvent,
   TNavigationListener,
@@ -114,7 +115,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     return this._currentIndex;
   }
 
-  push = (path: string, state?: unknown): void => {
+  push = (path: TLocationDestinationV4, state?: unknown): void => {
     if (this.destroyed) {
       return;
     }
@@ -132,7 +133,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
         if (this._currentIndex < 3) {
           this._currentIndex = (this._currentIndex + 1) as TTrikeIndex;
           this.maxIndex = this._currentIndex;
-          window.history.pushState(this.snapshot(), '', createPath(this._location));
+          window.history.pushState(this.snapshot(), '', this.navigationPath(this._location));
         } else {
           this.writeCurrent();
         }
@@ -142,7 +143,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     });
   };
 
-  replace = (path: string, state?: unknown): void => {
+  replace = (path: TLocationDestinationV4, state?: unknown): void => {
     if (this.destroyed) {
       return;
     }
@@ -253,8 +254,28 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     // Служебный переход завершён; публичное уведомление не требуется.
   };
 
-  private makeLocation(path: string, state: unknown): Location {
-    return { pathname: '/', search: '', hash: '', ...parsePath(path), key: generateKey(), state };
+  private makeLocation(path: TLocationDestinationV4, state: unknown): Location {
+    const key = generateKey();
+    if (typeof path === 'string') {
+      return { pathname: '/', search: '', hash: '', ...parsePath(path), key, state: this.version === 5 ? state ?? null : state };
+    }
+    if (this.version === 4) {
+      const normalize = (value: string | undefined, prefix: string) =>
+        value ? (value.startsWith(prefix) ? value : prefix + value) : '';
+      return {
+        pathname: path.pathname || this._location.pathname,
+        search: normalize(path.search, '?'),
+        hash: normalize(path.hash, '#'),
+        key,
+        state: path.state !== undefined ? path.state : state,
+      };
+    }
+    return { pathname: this._location.pathname, search: '', hash: '', ...path, key, state: state === undefined ? null : state };
+  }
+  private navigationPath(location: Location): string {
+    const { pathname = '/', search, hash } = location;
+    return pathname + (search ? (search.startsWith('?') ? search : '?' + search) : '') +
+      (hash ? (hash.startsWith('#') ? hash : '#' + hash) : '');
   }
   private position(): TPosition {
     return { index: this._currentIndex, location: this._location };
@@ -266,7 +287,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     };
   }
   private writeCurrent(): void {
-    window.history.replaceState(this.snapshot(), '', createPath(this._location));
+    window.history.replaceState(this.snapshot(), '', this.navigationPath(this._location));
     if (this._currentIndex === 1) {
       this.rootSnapshotGeneration = this.generation;
     }
@@ -280,7 +301,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       this.maxIndex = 2;
       this.writeCurrent();
       this._currentIndex = 2;
-      window.history.pushState(this.snapshot(), '', createPath(this._location));
+      window.history.pushState(this.snapshot(), '', this.navigationPath(this._location));
     }
     if (this.canLeaveGuard && this._currentIndex === 1) {
       this.moveTo(2, done);
@@ -348,7 +369,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       this.writeCurrent();
       while (this._currentIndex < target) {
         this._currentIndex = (this._currentIndex + 1) as TTrikeIndex;
-        window.history.pushState(this.snapshot(), '', createPath(this._location));
+        window.history.pushState(this.snapshot(), '', this.navigationPath(this._location));
       }
       done();
       return;

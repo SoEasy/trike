@@ -21,6 +21,7 @@ export type {
   // Типы для V4
   TListenerV4,
   TBlockPromptV4,
+  TLocationDestinationV4,
   ITrikeHistoryV4,
   // Типы для V5
   TListenerV5,
