@@ -12,6 +12,48 @@ function location(pathname: string) {
 }
 
 describe('MultiNavigationStore', () => {
+  it.each(['/a/b/', 'a?b', 'a#b'])('rejects invalid prefix %s without invalidating a plan', (prefix) => {
+    const store = createMultiNavigationStore();
+    store.createWindow('one');
+    store.onPush(location('/one/start'));
+    const before = store.navigationState;
+    const plan = store.prepareTransition({ type: 'push', location: location('/one/next') });
+    expect(() => store.createWindow(prefix)).toThrow();
+    expect(store.navigationState).toEqual(before);
+    plan.commit();
+    expect(store.currentLocation.pathname).toBe('/one/next');
+  });
+
+  it('normalizes external slashes and reuses existing windows', () => {
+    const store = createMultiNavigationStore();
+    expect(store.createWindow('/one/')).toBe('one');
+    const plan = store.prepareTransition({ type: 'push', location: location('/one/next') });
+    expect(store.createWindow('//one//')).toBe('one');
+    plan.commit();
+    expect(store.createWindow('///')).toBe('window1');
+    expect(store.navigationState.order).toEqual(['one', 'window1']);
+  });
+
+  it.each([
+    ['bad', 'a/b'], ['bad', 'a?b'], ['bad', 'a#b'], ['bad', '/bad/'],
+    ['bad', ''], ['bad', 'other'],
+  ])('rejects incompatible inactive snapshot pair %s / %s atomically', (id, prefix) => {
+    const store = createMultiNavigationStore();
+    store.createWindow('one');
+    store.createWindow('two');
+    store.onPush(location('/one/start'));
+    const before = store.navigationState;
+    const snapshot = structuredClone(before);
+    snapshot.windows[id] = { ...snapshot.windows.two, prefix };
+    snapshot.order.push(id);
+    const original = structuredClone(snapshot);
+    const plan = store.prepareTransition({ type: 'push', location: location('/one/next') });
+    expect(() => store.resumeSession(snapshot)).toThrow(`key "${id}"`);
+    expect(store.navigationState).toEqual(before);
+    expect(snapshot).toEqual(original);
+    plan.commit();
+    expect(store.currentLocation.pathname).toBe('/one/next');
+  });
   it.each(['constructor', 'toString', '__proto__'])('supports the complete lifecycle of %s', (id) => {
     const store = createMultiNavigationStore();
     store.createWindow('one');

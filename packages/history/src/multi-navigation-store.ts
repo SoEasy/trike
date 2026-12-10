@@ -47,6 +47,9 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 
   createWindow(prefix: string, options: TCreateMultiNavigationWindowOptions = {}): string {
     const normalizedPrefix = normalizePrefix(prefix);
+    if (!isValidPrefix(normalizedPrefix)) {
+      throw new Error(`MultiNavigationStore: invalid window prefix ${JSON.stringify(normalizedPrefix)}`);
+    }
 
     if (this.hasWindow(normalizedPrefix)) {
       return normalizedPrefix;
@@ -226,6 +229,12 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   }
 
   resumeSession(state: TMultiNavigationState): void {
+    for (const id of Object.keys(state.windows)) {
+      const prefix = state.windows[id].prefix;
+      if (typeof prefix !== 'string' || !isValidPrefix(prefix) || id !== prefix) {
+        throw new Error(`MultiNavigationStore: invalid window prefix for key ${JSON.stringify(id)}`);
+      }
+    }
     this.revision++;
     this.activeWindowId = state.activeWindowId;
     this.order = [...state.order];
@@ -347,6 +356,10 @@ export function createMultiNavigationStore(options: TMultiNavigationStoreOptions
 
 function normalizePrefix(prefix: string): string {
   return prefix.replace(/^\/+|\/+$/g, '') || 'window1';
+}
+
+function isValidPrefix(prefix: string): boolean {
+  return prefix.length > 0 && !/[/?#]/.test(prefix);
 }
 
 function createLocalLocation(pathname: string): Location {
