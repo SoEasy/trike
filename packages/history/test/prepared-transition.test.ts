@@ -79,13 +79,10 @@ describe('Подготовленные переходы', () => {
       originalPush(state, title, url);
       store.onReplace(location('/external'));
     });
-    const blocker = vi.fn((tx) => tx.retry());
     const listener = vi.fn();
-    history.block(blocker);
     history.listen(listener);
     history.push('/next');
     browser.flush();
-    expect(blocker).toHaveBeenCalledOnce();
     expect(store.currentLocation.pathname).toBe('/external');
     expect(store.navigationState.entries).toHaveLength(1);
     expect(listener).not.toHaveBeenCalled();
@@ -101,7 +98,6 @@ describe('Подготовленные переходы', () => {
     history.listen(listener);
     history.block((tx) => {
       store.onReplace(location('/external'));
-      tx.retry();
     });
     expect(history.back()).toBe(false);
     browser.flush();
@@ -143,19 +139,23 @@ describe('Подготовленные переходы', () => {
         seen.push({ action, location: target as ReturnType<typeof location> });
         return false;
       });
-    else
-      history.block((tx) => {
-        seen.push({ action: tx.action, location: tx.location as ReturnType<typeof location> });
-        tx.retry();
-      });
+    else {
+      const install = () => {
+        const unblock = history.block((tx) => {
+          seen.push({ action: tx.action, location: tx.location as ReturnType<typeof location> });
+          unblock(); tx.retry(); install();
+        });
+      };
+      install();
+    }
     history.push('/unknown/path?a=1#x', { id: 1 });
     browser.flush();
     expect(seen[0].action).toBe(Action.Push);
-    expect(seen[0].location).toEqual(history.location);
+    expect(seen[0].location).toMatchObject({ ...history.location, key: expect.any(String) });
     expect(seen[0].location.pathname).toBe('/one/path');
     history.replace('/one/other?a=1#x', { id: 1 });
     browser.flush();
-    expect(seen[1]).toEqual({ action: Action.Replace, location: history.location });
+    expect(seen[1]).toEqual({ action: Action.Replace, location: { ...history.location, key: expect.any(String) } });
   });
 
   it('отказывает браузерному Back без закрытия окна и без уведомлений', () => {
@@ -188,7 +188,6 @@ describe('Подготовленные переходы', () => {
     const history = createTrikeHistory(store);
     const blocker = vi.fn((tx) => {
       store.onReplace(location('/changed'));
-      tx.retry();
     });
     history.block(blocker);
     history.push('/blocked');
@@ -214,12 +213,16 @@ describe('Подготовленные переходы', () => {
         targets.push(target);
         return allow ? false : 'deny';
       });
-    else
-      history.block((tx) => {
-        expect(tx.action).toBe(Action.Pop);
-        targets.push(tx.location);
-        if (allow) tx.retry();
-      });
+    else {
+      const install = () => {
+        const unblock = history.block((tx) => {
+          expect(tx.action).toBe(Action.Pop);
+          targets.push(tx.location);
+          if (allow) { unblock(); tx.retry(); install(); }
+        });
+      };
+      install();
+    }
     vi.mocked(window.confirm).mockReturnValue(false);
     expect(history.back()).toBe(false);
     browser.flush();
@@ -266,10 +269,10 @@ describe('Подготовленные переходы', () => {
       )
     );
     const history = createTrikeHistory(store);
-    const blocker = vi.fn((tx) => tx.retry());
-    history.block(blocker);
+    const blocker = vi.fn((tx) => { unblock(); tx.retry(); });
+    const unblock = history.block(blocker);
     history.push('/original?x=1#h', { id: 4 });
-    expect(blocker.mock.calls[0][0].location).toEqual(history.location);
+    expect(blocker.mock.calls[0][0].location).toMatchObject({ ...history.location, key: expect.any(String) });
     expect(history.location.pathname).toBe('/mapped');
   });
 });

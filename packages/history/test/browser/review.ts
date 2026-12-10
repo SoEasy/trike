@@ -123,7 +123,7 @@ on('#clear', () => {
 on('#refresh', render);
 document.querySelector<HTMLInputElement>('#block')!.addEventListener('change', (event) => {
   unblock?.();
-  unblock = (event.target as HTMLInputElement).checked ? history.block((tx) => tx.retry()) : undefined;
+  unblock = (event.target as HTMLInputElement).checked ? history.block((tx) => { unblock?.(); tx.retry(); }) : undefined;
   render();
 });
 window.addEventListener('pageshow', (event) => {

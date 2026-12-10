@@ -58,6 +58,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
   private destroyed = false;
   private leaving = false;
   private restoring = false;
+  private blockingBrowserPop = false;
   private restoreTimer: number | null = null;
   private exitTimer: number | null = null;
   private blockPromptV4: TBlockPromptV4 = null;
@@ -119,7 +120,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     this.invalidateAttempt();
     this.runWhenReady(() => {
       const location = this.makeLocation(path, state);
-      const plan = this.prepareAllowed({ type: 'push', location }, Action.Push);
+      const plan = this.prepareAllowed({ type: 'push', location }, Action.Push, () => this.push(path, state));
       if (!plan) return;
       this.ensureBlockingEntry(() => {
         if (!this.commitPlan(plan)) return;
@@ -147,7 +148,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     this.invalidateAttempt();
     this.runWhenReady(() => {
       const location = this.makeLocation(path, state);
-      const plan = this.prepareAllowed({ type: 'replace', location }, Action.Replace);
+      const plan = this.prepareAllowed({ type: 'replace', location }, Action.Replace, () => this.replace(path, state));
       if (!plan) return;
       this.ensureBlockingEntry(() => {
         if (!this.commitPlan(plan)) return;
@@ -196,13 +197,13 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     }
     // На подтверждённой логической границе событие не ждёт служебного возврата.
     const isBoundaryAttempt = n < 0 && !!this.canLeaveGuard && !this.canHandleBack;
-    if ((this.traversal || this.restoring) && !isBoundaryAttempt) {
+    if ((this.traversal || this.restoring || this.blockingBrowserPop) && !isBoundaryAttempt) {
       this.operations.push(() => {
         this.go(n);
       });
       return false;
     }
-    const plan = this.prepareAllowed({ type: 'go', n, fromIndex: this._currentIndex }, Action.Pop);
+    const plan = this.prepareAllowed({ type: 'go', n, fromIndex: this._currentIndex }, Action.Pop, () => this.go(n));
     if (!plan) return false;
     if (plan.actualDelta === 0) {
       if (n >= 0 || this.canHandleBack) return false;
@@ -314,7 +315,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
   }
 
   private runWhenReady(operation: () => void): void {
-    if (this.traversal || this.restoring) {
+    if (this.traversal || this.restoring || this.blockingBrowserPop) {
       this.operations.push(operation);
     } else {
       operation();
@@ -384,9 +385,22 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       this.requestLeave('browser', from);
       return;
     }
-    const plan = this.prepareAllowed({ type: 'browser', fromIndex: from.index, toIndex: arrived }, Action.Pop);
+    this.blockingBrowserPop = true;
+    let plan: TPreparedNavigationTransition<S> | null;
+    try {
+      plan = this.prepareAllowed(
+        { type: 'browser', fromIndex: from.index, toIndex: arrived },
+        Action.Pop,
+        (delta) => this.go(delta)
+      );
+    } catch (error) {
+      this.moveTo(from.index, () => this.drainOperations());
+      throw error;
+    } finally {
+      this.blockingBrowserPop = false;
+    }
     if (!plan) {
-      this.moveTo(from.index, this.serviceComplete);
+      this.moveTo(from.index, () => this.drainOperations());
       return;
     }
     if (plan.actualDelta === 0) {
@@ -696,10 +710,14 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     }
   };
 
-  private prepareAllowed(command: TNavigationStoreCommand, action: Action): TPreparedNavigationTransition<S> | null {
+  private prepareAllowed(
+    command: TNavigationStoreCommand,
+    action: Action,
+    retry: (delta: number) => void
+  ): TPreparedNavigationTransition<S> | null {
     const plan = this.navigationStore.prepareTransition(command);
     if ((command.type === 'go' || command.type === 'browser') && plan.actualDelta === 0) return plan;
-    if (this.hasActiveBlocker() && !this.confirmNavigation(plan.targetLocation, action)) return null;
+    if (this.hasActiveBlocker() && !this.confirmNavigation(plan.targetLocation, action, () => retry(plan.actualDelta))) return null;
     return plan;
   }
 
@@ -714,7 +732,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     }
   }
 
-  private confirmNavigation = (location: Location, action: Action): boolean => {
+  private confirmNavigation = (location: Location, action: Action, retry: () => void): boolean => {
     if (this.version === 4) {
       // В V4 блокировка использует запрос подтверждения
       if (!this.blockPromptV4) {
@@ -738,27 +756,9 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       const confirmMessage = typeof message === 'string' ? message : 'Are you sure you want to leave this page?';
       return window.confirm(confirmMessage);
     } else {
-      // В V5 используется обработчик блокировки с методом retry()
-      if (!this.blockerV5) {
-        return true;
-      }
-
-      // В V5 обработчик блокировки сам управляет интерфейсом подтверждения
-      // Для продолжения перехода обработчик должен вызвать retry()
-      // Пока retry() не вызван, возвращается false
-      let shouldProceed = false;
-
-      const transition = {
-        action,
-        location,
-        retry: (): void => {
-          shouldProceed = true;
-        },
-      };
-
-      this.blockerV5(transition);
-
-      return shouldProceed;
+      if (!this.blockerV5) return true;
+      this.blockerV5({ action, location, retry });
+      return false;
     }
   };
 }

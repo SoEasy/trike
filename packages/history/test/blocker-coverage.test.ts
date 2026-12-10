@@ -20,17 +20,26 @@ describe('Охват блокировки переходов', () => {
       expect(store.navigationState).toEqual(before);
       return allow;
     });
+    let reinstall = () => {};
     if (version === 4) history.block(() => (blocker() ? null : 'deny'));
-    else
-      history.block((tx) => {
-        if (blocker()) tx.retry();
-      });
+    else {
+      let previous: (() => void) | undefined;
+      const install = () => {
+        previous?.();
+        const unblock = history.block((tx) => {
+          if (blocker()) { unblock(); tx.retry(); }
+        });
+        previous = unblock;
+      };
+      reinstall = install;
+    }
     vi.mocked(window.confirm).mockReturnValue(false);
     const listener = vi.fn();
     const navigationListener = vi.fn();
     history.listen(listener);
     history.listenNavigation(navigationListener);
     const attempt = (fn: () => void, permitted: boolean) => {
+      reinstall();
       allow = permitted;
       before = store.navigationState;
       const previous = history.location;
@@ -75,10 +84,13 @@ describe('Охват блокировки переходов', () => {
     history.push('/b');
     browser.flush();
     const targets: string[] = [];
-    history.block((tx) => {
-      targets.push(tx.location.pathname);
-      tx.retry();
-    });
+    const install = () => {
+      const unblock = history.block((tx) => {
+        targets.push(tx.location.pathname);
+        unblock(); tx.retry(); install();
+      });
+    };
+    install();
     history.back();
     history.push('/queued');
     browser.flush();
@@ -92,8 +104,8 @@ describe('Охват блокировки переходов', () => {
     const history = createTrikeHistory(createLinearNavigationStore(), 5, { canLeaveGuard: guard });
     history.push('/a');
     browser.flush();
-    const blocker = vi.fn((tx) => tx.retry());
-    history.block(blocker);
+    const blocker = vi.fn((tx) => { unblock(); tx.retry(); });
+    const unblock = history.block(blocker);
     history.back();
     browser.flush();
     expect(blocker).toHaveBeenCalledOnce();

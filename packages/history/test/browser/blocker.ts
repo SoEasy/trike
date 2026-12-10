@@ -13,6 +13,7 @@ window.confirm = () => {
 };
 let events: unknown[] = [];
 let unblock: (() => void) | undefined;
+let retry: (() => void) | undefined;
 function install() {
   unblock?.();
   const decision = input('#decision').value;
@@ -26,7 +27,8 @@ function install() {
   } else {
     unblock = history.block((tx) => {
       calls.push({ location: tx.location, action: tx.action, state: store.navigationState });
-      if (decision === 'allow') tx.retry();
+      retry = tx.retry;
+      if (decision === 'allow') { unblock?.(); tx.retry(); }
       render();
     });
   }
@@ -54,6 +56,7 @@ function reset() {
   activeVersion = Number(input('#version').value) as 4 | 5;
   history = createTrikeHistory(store, activeVersion as 5, { canLeaveGuard: () => false });
   calls = [];
+  retry = undefined;
   confirmCalls = 0;
   events = [];
   history.listenNavigation((event) => {
@@ -86,6 +89,9 @@ on('#clear', () => {
   confirmCalls = 0;
   events = [];
 });
+on('#unblock', () => { unblock?.(); unblock = undefined; });
+on('#retry', () => retry?.());
+on('#retry-twice', () => { retry?.(); retry?.(); });
 on('#refresh', render);
 window.addEventListener('popstate', () => setTimeout(render, 50));
 reset();
