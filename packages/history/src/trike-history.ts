@@ -257,7 +257,8 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
   private makeLocation(path: TLocationDestinationV4, state: unknown): Location {
     const key = generateKey();
     if (typeof path === 'string') {
-      return { pathname: '/', search: '', hash: '', ...parsePath(path), key, state: this.version === 5 ? state ?? null : state };
+      const pathname = path === '' && this.version === 4 ? '/' : this._location.pathname;
+      return { pathname, search: '', hash: '', ...parsePath(path), key, state: this.version === 5 ? state ?? null : state };
     }
     if (this.version === 4) {
       const normalize = (value: string | undefined, prefix: string) =>

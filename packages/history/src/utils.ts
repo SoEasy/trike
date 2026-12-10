@@ -45,7 +45,6 @@ export function createPath(location: Partial<Location>): string {
 export function parsePath(path: string): Partial<Location> {
   // TODO: заменить разбор строки на new URL
   const result: Partial<Location> = {
-    pathname: '/',
     search: '',
     hash: '',
   };
