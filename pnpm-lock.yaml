@@ -158,6 +158,9 @@ importers:
 
   packages/history:
     devDependencies:
+      '@types/history-v4':
+        specifier: npm:@types/history@4.7.11
+        version: '@types/history@4.7.11'
       history:
         specifier: 5.3.0
         version: 5.3.0

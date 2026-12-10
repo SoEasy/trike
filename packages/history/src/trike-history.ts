@@ -653,8 +653,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     this.unblockV5?.();
   };
   /**
-   * Блокировка V4: принимает строку, логическое значение или функцию, возвращающую строку, логическое значение либо null.
-   * Сигнатура: block(prompt?: string | boolean | ((location, action) => string | boolean | null))
+   * Блокировка V4 принимает строку, логическое значение, null или функцию с результатом string, boolean, null или void.
    */
   private blockV4 = (prompt?: TBlockPromptV4): (() => void) => {
     this.blockPromptV4 = prompt === undefined ? false : prompt;
@@ -734,7 +733,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
 
   private confirmNavigation = (location: Location, action: Action, retry: () => void): boolean => {
     if (this.version === 4) {
-      let message: string | boolean | null | undefined;
+      let message: string | boolean | null | void;
 
       if (typeof this.blockPromptV4 === 'function') {
         // Вызывает функцию подтверждения с целевой локацией и действием

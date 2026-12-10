@@ -1,4 +1,5 @@
 import { createLinearNavigationStore, createTrikeHistory, TrikeHistory } from '../src';
+import type { History as HistoryV4 } from 'history-v4';
 import type {
   ITrikeHistoryV4,
   ITrikeHistoryV5,
@@ -22,6 +23,9 @@ export function checkPublicTypes(store: ITrikeNavigationStore) {
     void location;
     void action;
   });
+  a.block(({ retry }) => retry());
+  // @ts-expect-error V5 принимает обработчик перехода, а не строку.
+  a.block('message');
   b.listen((location, action) => {
     void location;
     void action;
@@ -29,9 +33,15 @@ export function checkPublicTypes(store: ITrikeNavigationStore) {
   b.block();
   b.block(undefined);
   b.block(false);
+  b.block(null);
+  b.block('message');
   b.block(() => true);
-  // @ts-expect-error Поддержка void в публичном типе запланирована в отдельном изменении.
+  b.block(() => false);
+  b.block(() => 'message');
+  b.block(() => null);
   b.block(() => {});
+  const historyV4: HistoryV4 = b;
+  void historyV4;
   const results: boolean[] = [c.back(), c.goBack(), c.go(-1), d.forward(), e.goForward()];
   // @ts-expect-error Глобальная опция удалена, нужен третий параметр драйвера.
   createLinearNavigationStore({ canLeaveBack: false });

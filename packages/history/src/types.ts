@@ -17,12 +17,12 @@ export type TListenerV4 = (location: Location, action: Action) => void;
 // Сигнатура Listener: ({ location, action }) => void
 export type TListenerV5 = Listener;
 
-// Блокировка V4: string | boolean | ((location, action) => string | boolean | null)
+// Блокировка V4 допускает функцию без возвращаемого значения.
 export type TBlockPromptV4 =
   | string
   | boolean
   | null
-  | ((location: Location, action: Action) => string | boolean | null);
+  | ((location: Location, action: Action) => string | boolean | null | void);
 
 // Обработчик блокировки V5 уже определён типом Blocker в пакете history
 // Сигнатура Blocker: (tx: { action, location, retry() }) => void
