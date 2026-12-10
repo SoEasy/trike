@@ -1,0 +1,126 @@
+import { Action } from 'history';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createLinearNavigationStore, createMultiNavigationStore, createTrikeHistory } from '../src';
+import { BrowserModel } from './helpers/browser';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it.each([4, 5] as const)('сохраняет Linear при отказе браузерного Back в V%s', (version) => {
+  const browser = new BrowserModel();
+  const store = createLinearNavigationStore();
+  const history = createTrikeHistory(store, version, { canLeaveGuard: () => false });
+  history.replace('/start?x=1#root', { id: 1 });
+  history.push('/a?x=2#end', { id: 2 });
+  browser.flush();
+  const before = { state: store.navigationState, location: history.location, url: browser.location.href, index: history.currentIndex, cursor: browser.cursor };
+  const prepare = store.prepareTransition.bind(store);
+  const commit = vi.fn();
+  const spy = vi.spyOn(store, 'prepareTransition').mockImplementation((command) => {
+    const plan = prepare(command);
+    return { ...plan, commit: () => { commit(); return plan.commit(); } };
+  });
+  const listener = vi.fn();
+  const navigationListener = vi.fn();
+  history.listen(listener);
+  history.listenNavigation(navigationListener);
+  const blocker = vi.fn();
+  vi.mocked(window.confirm).mockReturnValue(false);
+  const unblock = version === 4
+    ? history.block((location, action) => { blocker(location, action); return 'deny'; })
+    : history.block((tx) => { blocker(tx.location, tx.action); });
+
+  browser.back();
+  browser.flushOne();
+  expect(blocker).toHaveBeenCalledOnce();
+  expect(blocker).toHaveBeenCalledWith(before.state.entries[0].location, Action.Pop);
+  if (version === 4) expect(window.confirm).toHaveBeenCalledExactlyOnceWith('deny');
+  expect(spy).toHaveBeenCalledOnce();
+  expect(spy.mock.calls[0][0].type).toBe('browser');
+  expect(commit).not.toHaveBeenCalled();
+  expect(store.navigationState).toEqual(before.state);
+  expect(history.location).toEqual(before.location);
+  expect(listener).not.toHaveBeenCalled();
+  expect(navigationListener).not.toHaveBeenCalled();
+  browser.flushOne();
+  expect(store.navigationState).toEqual(before.state);
+  expect(history.location).toEqual(before.location);
+  expect(browser.location.href).toBe(before.url);
+  expect(history.currentIndex).toBe(before.index);
+  expect(browser.cursor).toBe(before.cursor);
+  expect(browser.history.state.navigationState).toEqual(before.state);
+  expect(blocker).toHaveBeenCalledOnce();
+  expect(spy).toHaveBeenCalledOnce();
+  expect(commit).not.toHaveBeenCalled();
+  expect(listener).not.toHaveBeenCalled();
+  expect(navigationListener).not.toHaveBeenCalled();
+
+  unblock();
+  browser.back();
+  browser.flush();
+  expect(history.location).toEqual(before.state.entries[0].location);
+  expect(browser.location.pathname).toBe('/start');
+  browser.forward();
+  browser.flush();
+  expect(history.location).toEqual(before.location);
+  expect(browser.location.href).toBe(before.url);
+  history.destroy();
+});
+
+it('сохраняет окна Multi при отмене закрывающего окно браузерного Back', () => {
+  const browser = new BrowserModel();
+  const store = createMultiNavigationStore({ canLeaveBack: true });
+  store.createWindow('one');
+  store.createWindow('two');
+  store.createWindow('three');
+  const history = createTrikeHistory(store, 5, { canLeaveGuard: () => false });
+  history.replace('/two');
+  history.push('/one/start');
+  history.replace('/two');
+  browser.flush();
+  const before = { state: store.navigationState, location: history.location, url: browser.location.href, index: history.currentIndex, cursor: browser.cursor };
+  expect(before.state.order).toEqual(['one', 'two', 'three']);
+  expect(before.state.activeWindowId).toBe('two');
+  const prepare = store.prepareTransition.bind(store);
+  const commit = vi.fn();
+  const spy = vi.spyOn(store, 'prepareTransition').mockImplementation((command) => {
+    const plan = prepare(command);
+    return { ...plan, commit: () => { commit(); return plan.commit(); } };
+  });
+  const listener = vi.fn();
+  const navigationListener = vi.fn();
+  history.listen(listener);
+  history.listenNavigation(navigationListener);
+  const blocker = vi.fn();
+  const unblock = history.block(blocker);
+  browser.back();
+  browser.flushOne();
+  expect(blocker).toHaveBeenCalledOnce();
+  expect(blocker.mock.calls[0][0].location.pathname).toBe('/three');
+  expect(spy).toHaveBeenCalledOnce();
+  expect(spy.mock.calls[0][0].type).toBe('browser');
+  expect(commit).not.toHaveBeenCalled();
+  expect(store.navigationState).toEqual(before.state);
+  expect(history.location).toEqual(before.location);
+  browser.flushOne();
+  expect(store.navigationState).toEqual(before.state);
+  expect(history.location).toEqual(before.location);
+  expect(browser.location.href).toBe(before.url);
+  expect(history.currentIndex).toBe(before.index);
+  expect(browser.cursor).toBe(before.cursor);
+  expect(browser.history.state.navigationState).toEqual(before.state);
+  expect(blocker).toHaveBeenCalledOnce();
+  expect(spy).toHaveBeenCalledOnce();
+  expect(commit).not.toHaveBeenCalled();
+  expect(listener).not.toHaveBeenCalled();
+  expect(navigationListener).not.toHaveBeenCalled();
+  unblock();
+  browser.back();
+  browser.flush();
+  expect(store.navigationState.order).toEqual(['one', 'three']);
+  expect(store.navigationState.activeWindowId).toBe('three');
+  expect(history.location.pathname).toBe('/three');
+  history.push('/three/next');
+  browser.flush();
+  expect(history.location.pathname).toBe('/three/next');
+  history.destroy();
+});

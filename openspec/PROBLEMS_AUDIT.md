@@ -18,7 +18,7 @@
 | № | Состояние | Change | Что установлено |
 | --- | --- | --- | --- |
 | 1 | Не воспроизвелась | [verify-service-bounce-url](changes/verify-service-bounce-url/proposal.md) | В модели после двух Back URL и логическая локация совпали. Нужна постоянная регрессия исходной последовательности. |
-| 2 | Не воспроизвелась для встроенного store | [ensure-browser-back-rollback](changes/ensure-browser-back-rollback/proposal.md) | Линейный store восстановил курсор и `/a`, служебный popstate не дал уведомления. Произвольные пользовательские store требуют отдельной проверки. |
+| 2 | Закрыта: не воспроизвелась для встроенных store | [ensure-browser-back-rollback](changes/ensure-browser-back-rollback/implementation.md) | [Регрессия](../packages/history/test/browser-back-rollback.test.ts) проверяет Linear V4/V5 и Multi; браузер подтвердил Linear V4/V5. Пользовательские store требуют отдельной проверки. |
 | 3 | Частично актуальна | [fix-transition-blocker-coverage](changes/fix-transition-blocker-coverage/proposal.md) | replace, программный и браузерный Forward обходят blocker; обход подтверждён в модели. Старое утверждение о безусловном пропуске Back на bounce уже не соответствует коду. |
 | 4 | Не воспроизвелась | [verify-prepared-history-positions](changes/verify-prepared-history-positions/proposal.md) | Сценарий двух физических позиций Push → Back → Forward проходит; текущий драйвер учитывает maxIndex. |
 | 5 | Подтверждена | [support-location-object-navigation](changes/support-location-object-navigation/proposal.md) | Объект в push/replace вызывает TypeError в V4 и V5. Предложен resolver с различиями версий для pathname, state и формы search/hash. |
