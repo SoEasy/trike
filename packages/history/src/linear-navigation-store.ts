@@ -1,5 +1,13 @@
+import { StaleNavigationTransitionError } from './types';
 import type { Location } from 'history';
-import type { ITrikeNavigationStore, TNavigationStoreGoResult, TNavigationStorePushResult, TTrikeIndex } from './types';
+import type {
+  ITrikeNavigationStore,
+  TNavigationStoreGoResult,
+  TNavigationStorePushResult,
+  TTrikeIndex,
+  TNavigationStoreCommand,
+  TPreparedNavigationTransition,
+} from './types';
 
 export type TLinearNavigationEntry = {
   location: Location;
@@ -11,6 +19,7 @@ export type TLinearNavigationState = {
 };
 
 export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavigationState> {
+  private revision = 0;
   private entries: Array<TLinearNavigationEntry> = [];
   private cursor: number = -1;
 
@@ -19,19 +28,74 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
   }
 
   initialize(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
+    this.revision++;
     this.entries = [{ location }];
     this.cursor = 0;
     return { navigationState: this.navigationState };
   }
 
+  prepareTransition(command: TNavigationStoreCommand): TPreparedNavigationTransition<TLinearNavigationState> {
+    const revision = this.revision;
+    const preview = new LinearNavigationStore();
+    preview.resumeSession(this.navigationState);
+    const result =
+      command.type === 'push'
+        ? preview.applyPush(command.location)
+        : command.type === 'replace'
+          ? preview.applyReplace(command.location)
+          : command.type === 'go'
+            ? preview.applyGo(command.n, command.fromIndex)
+            : preview.applyBrowserNavigation(command.fromIndex, command.toIndex);
+    const targetLocation = preview.currentLocation;
+    const actualDelta =
+      command.type === 'push'
+        ? 1
+        : command.type === 'replace'
+          ? 0
+          : (result as TNavigationStoreGoResult<TLinearNavigationState>).actualDelta;
+    let used = false;
+    return {
+      targetLocation,
+      actualDelta,
+      commit: () => {
+        if (used || this.revision !== revision)
+          throw new StaleNavigationTransitionError('LinearNavigationStore: stale or already committed transition');
+        used = true;
+        this.resumeSession(result.navigationState);
+        return result;
+      },
+    };
+  }
+
   onPush(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
+    return this.prepareTransition({ type: 'push', location }).commit();
+  }
+  onReplace(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
+    return this.prepareTransition({ type: 'replace', location }).commit();
+  }
+  onGo(n: number, fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+    return this.prepareTransition({
+      type: 'go',
+      n,
+      fromIndex,
+    }).commit() as TNavigationStoreGoResult<TLinearNavigationState>;
+  }
+  onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+    return this.prepareTransition({
+      type: 'browser',
+      fromIndex,
+      toIndex,
+    }).commit() as TNavigationStoreGoResult<TLinearNavigationState>;
+  }
+
+  private applyPush(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
     this.entries = this.entries.slice(0, this.cursor + 1);
     this.entries.push({ location });
     this.cursor = this.entries.length - 1;
     return { navigationState: this.navigationState };
   }
 
-  onReplace(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
+  private applyReplace(location: Location): TNavigationStorePushResult<TLinearNavigationState> {
     if (this.cursor < 0 || this.cursor >= this.entries.length) {
       throw new Error('LinearNavigationStore: invalid cursor state on replace');
     }
@@ -39,7 +103,7 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
     return { navigationState: this.navigationState };
   }
 
-  onGo(n: number, _fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+  private applyGo(n: number, _fromIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
     if (n === 0) {
       return {
         navigationState: this.navigationState,
@@ -55,13 +119,17 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
     return this.handleGoBack(-n);
   }
 
-  onBrowserNavigation(fromIndex: TTrikeIndex, toIndex: TTrikeIndex): TNavigationStoreGoResult<TLinearNavigationState> {
+  private applyBrowserNavigation(
+    fromIndex: TTrikeIndex,
+    toIndex: TTrikeIndex
+  ): TNavigationStoreGoResult<TLinearNavigationState> {
     const n = toIndex > fromIndex ? 1 : -1;
-    return this.onGo(n, fromIndex);
+    return this.applyGo(n, fromIndex);
   }
 
   resumeSession(state: TLinearNavigationState): void {
-    this.entries = state.entries;
+    this.revision++;
+    this.entries = [...state.entries];
     this.cursor = state.cursor;
   }
 

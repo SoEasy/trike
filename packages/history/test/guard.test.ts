@@ -156,19 +156,13 @@ describe('Разрешение и восстановление', () => {
     const browser = new BrowserModel();
     const store = createLinearNavigationStore();
     const history = createTrikeHistory(store, 5, { canLeaveGuard: () => true });
-    const replace = vi.spyOn(store, 'onReplace');
-    const push = vi.spyOn(store, 'onPush');
+    const prepare = vi.spyOn(store, 'prepareTransition');
     history.replace('/draft');
-    const go = vi.spyOn(store, 'onGo');
-    const native = vi.spyOn(store, 'onBrowserNavigation');
     const listen = vi.fn();
     history.listen(listen);
     history.back();
     browser.flush();
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(push).not.toHaveBeenCalled();
-    expect(go).toHaveBeenCalledTimes(1);
-    expect(native).not.toHaveBeenCalled();
+    expect(prepare.mock.calls.map(([command]) => command.type)).toEqual(['replace', 'go']);
     expect(listen).not.toHaveBeenCalled();
   });
 
@@ -366,10 +360,10 @@ describe('Переходные состояния восстановления',
     const store = createLinearNavigationStore();
     const history = createTrikeHistory(store, 5, { canLeaveGuard: guard });
     history.push('/a');
-    vi.spyOn(store, 'onGo').mockReturnValue({
-      navigationState: store.navigationState,
+    vi.spyOn(store, 'prepareTransition').mockReturnValue({
       targetLocation: store.currentLocation,
       actualDelta: 0,
+      commit: () => ({ navigationState: store.navigationState, targetLocation: store.currentLocation, actualDelta: 0 }),
     });
     expect(history.back()).toBe(false);
     browser.flush();

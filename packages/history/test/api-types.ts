@@ -35,3 +35,10 @@ export function checkPublicTypes(store: ITrikeNavigationStore) {
   const promise: Promise<boolean> = c.back();
   return { results, promise };
 }
+
+export function checkPreparationRequired(store: ITrikeNavigationStore) {
+  const { prepareTransition: _prepare, ...legacy } = store;
+  // @ts-expect-error Подготовка обязательна для пользовательского хранилища.
+  const invalid: ITrikeNavigationStore = legacy;
+  return invalid;
+}

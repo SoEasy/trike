@@ -1,3 +1,4 @@
+export { StaleNavigationTransitionError } from './types';
 export { TrikeHistory, createTrikeHistory } from './trike-history';
 export { LinearNavigationStore, createLinearNavigationStore } from './linear-navigation-store';
 export type { TLinearNavigationEntry, TLinearNavigationState } from './linear-navigation-store';
@@ -34,6 +35,8 @@ export type {
   TNavigationSource,
   TNavigationResult,
   // Типы хранилища навигации
+  TNavigationStoreCommand,
+  TPreparedNavigationTransition,
   TNavigationStoreState,
   TNavigationStorePushResult,
   TNavigationStoreGoResult,

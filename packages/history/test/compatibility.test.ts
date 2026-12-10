@@ -132,14 +132,12 @@ describe('Дополнительные нормативные сценарии',
     const browser = new BrowserModel();
     const guard = vi.fn(() => false);
     const store = createLinearNavigationStore();
-    const push = vi.spyOn(store, 'onPush');
-    const replace = vi.spyOn(store, 'onReplace');
+    const prepare = vi.spyOn(store, 'prepareTransition');
     const history = createTrikeHistory(store, undefined, { canLeaveGuard: guard });
     expect(browser.ownEntries).toHaveLength(1);
     expect(guard).not.toHaveBeenCalled();
     history.push('/a');
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(replace).not.toHaveBeenCalled();
+    expect(prepare.mock.calls.map(([command]) => command.type)).toEqual(['push']);
     expect(store.navigationState.entries).toHaveLength(2);
     expect(browser.ownEntries).toHaveLength(3);
   });

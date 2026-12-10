@@ -51,8 +51,27 @@ export type TNavigationStoreGoResult<S extends TNavigationStoreState = TNavigati
   actualDelta: number;
 };
 
+// Устаревший или уже применённый план нельзя коммитить.
+export class StaleNavigationTransitionError extends Error {}
+
+// Команда определяет переход, который хранилище готовит без мутации.
+export type TNavigationStoreCommand =
+  | { type: 'push'; location: Location }
+  | { type: 'replace'; location: Location }
+  | { type: 'go'; n: number; fromIndex: TTrikeIndex }
+  | { type: 'browser'; fromIndex: TTrikeIndex; toIndex: TTrikeIndex };
+
+export type TPreparedNavigationTransition<S extends TNavigationStoreState = TNavigationStoreState> = {
+  targetLocation: Location;
+  actualDelta: number;
+  commit(): TNavigationStorePushResult<S> | TNavigationStoreGoResult<S>;
+};
+
 // Интерфейс хранилища навигации
 export interface ITrikeNavigationStore<S extends TNavigationStoreState = TNavigationStoreState> {
+  // Подготовка чистая; commit одноразов и отклоняет устаревший план.
+  prepareTransition(command: TNavigationStoreCommand): TPreparedNavigationTransition<S>;
+
   // Вызывается при push: добавляет запись и удаляет записи после курсора
   onPush(location: Location): TNavigationStorePushResult<S>;
 
