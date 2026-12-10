@@ -38,7 +38,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   private revision = 0;
   private activeWindowId = '';
   private order: Array<string> = [];
-  private windows: Record<string, TMultiNavigationWindowState> = {};
+  private windows: Record<string, TMultiNavigationWindowState> = Object.create(null);
   private readonly canLeaveBack: boolean;
 
   constructor(options: TMultiNavigationStoreOptions = {}) {
@@ -48,7 +48,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   createWindow(prefix: string, options: TCreateMultiNavigationWindowOptions = {}): string {
     const normalizedPrefix = normalizePrefix(prefix);
 
-    if (this.windows[normalizedPrefix]) {
+    if (this.hasWindow(normalizedPrefix)) {
       return normalizedPrefix;
     }
 
@@ -69,7 +69,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   }
 
   activateWindow(windowId: string): boolean {
-    if (!this.windows[windowId]) {
+    if (!this.hasWindow(windowId)) {
       return false;
     }
 
@@ -79,7 +79,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   }
 
   closeWindow(windowId: string): boolean {
-    if (!this.windows[windowId] || this.order.length <= 1) {
+    if (!this.hasWindow(windowId) || this.order.length <= 1) {
       return false;
     }
 
@@ -109,7 +109,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     }
 
     const decoded = this.decodeLocation(location);
-    if (this.windows[decoded.windowId]) {
+    if (this.hasWindow(decoded.windowId)) {
       this.activeWindowId = decoded.windowId;
       this.replaceActiveLocation(decoded.localLocation);
     }
@@ -173,7 +173,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 
   private applyPush(location: Location): TNavigationStorePushResult<TMultiNavigationState> {
     const decoded = this.decodeLocation(location);
-    if (this.windows[decoded.windowId]) {
+    if (this.hasWindow(decoded.windowId)) {
       this.activeWindowId = decoded.windowId;
     }
 
@@ -192,7 +192,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 
   private applyReplace(location: Location): TNavigationStorePushResult<TMultiNavigationState> {
     const decoded = this.decodeLocation(location);
-    if (this.windows[decoded.windowId]) {
+    if (this.hasWindow(decoded.windowId)) {
       this.activeWindowId = decoded.windowId;
     }
 
@@ -229,11 +229,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     this.revision++;
     this.activeWindowId = state.activeWindowId;
     this.order = [...state.order];
-    this.windows = Object.keys(state.windows).reduce<Record<string, TMultiNavigationWindowState>>((windows, id) => {
-      const window = state.windows[id];
-      windows[id] = { ...window, entries: [...window.entries] };
-      return windows;
-    }, {});
+    this.windows = copyWindows(state.windows);
   }
 
   get currentLocation(): Location {
@@ -245,16 +241,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
     return {
       activeWindowId: this.activeWindowId,
       order: [...this.order],
-      windows: Object.keys(this.windows).reduce<Record<string, TMultiNavigationWindowState>>((result, id) => {
-        const windowState = this.windows[id];
-        result[id] = {
-          prefix: windowState.prefix,
-          canLeaveBack: windowState.canLeaveBack,
-          entries: [...windowState.entries],
-          cursor: windowState.cursor,
-        };
-        return result;
-      }, {}),
+      windows: copyWindows(this.windows),
     };
   }
 
@@ -333,14 +320,25 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   }
 
   private getActiveWindow(): TMultiNavigationWindowState {
-    const activeWindow = this.windows[this.activeWindowId];
-
-    if (!activeWindow) {
+    if (!this.hasWindow(this.activeWindowId)) {
       throw new Error('MultiNavigationStore: active window not found');
     }
 
-    return activeWindow;
+    return this.windows[this.activeWindowId];
   }
+
+  private hasWindow(id: string): boolean {
+    return Object.prototype.hasOwnProperty.call(this.windows, id);
+  }
+}
+
+function copyWindows(windows: Record<string, TMultiNavigationWindowState>): Record<string, TMultiNavigationWindowState> {
+  const copy: Record<string, TMultiNavigationWindowState> = Object.create(null);
+  for (const id of Object.keys(windows)) {
+    const window = windows[id];
+    copy[id] = { ...window, entries: [...window.entries] };
+  }
+  return copy;
 }
 
 export function createMultiNavigationStore(options: TMultiNavigationStoreOptions = {}): MultiNavigationStore {
