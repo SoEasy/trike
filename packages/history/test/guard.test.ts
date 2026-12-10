@@ -29,11 +29,43 @@ describe('Граница истории', () => {
     expect(guard).not.toHaveBeenCalled();
     browser.flush();
     expect(guard).toHaveBeenCalledTimes(1);
+    expect(navigation).toHaveBeenCalledTimes(1);
+    expect(navigation.mock.calls[0][0]).toMatchObject({ direction: 'back', source: 'browser', action: 'POP' });
     expect(ordinary).not.toHaveBeenCalled();
     expect(browser.location.pathname).toBe('/edited');
     expect(browser.history.state.index).toBe(2);
     expect(history.back()).toBe(false);
     expect(navigation.mock.calls[1][0].source).toBe('programmatic');
+  });
+
+  it('сообщает логический Forward между промежуточными записями с одинаковым физическим индексом', () => {
+    const browser = new BrowserModel();
+    const history = createTrikeHistory(createLinearNavigationStore());
+    history.push('/a');
+    history.push('/b');
+    history.push('/c');
+    history.back();
+    browser.flush();
+    history.back();
+    browser.flush();
+    expect(history.location.pathname).toBe('/a');
+    const navigation = vi.fn();
+    history.listenNavigation(navigation);
+
+    expect(history.forward()).toBe(true);
+    browser.flush();
+
+    expect(navigation).toHaveBeenCalledTimes(1);
+    const event = navigation.mock.calls[0][0];
+    expect(event).toMatchObject({
+      direction: 'forward',
+      source: 'programmatic',
+      action: 'POP',
+      from: { location: { pathname: '/a' } },
+      to: { location: { pathname: '/b' } },
+    });
+    expect(event.from.index).toBe(event.to.index);
+    expect(history.location.pathname).toBe('/b');
   });
 
   it('резервирует один гард до подписчиков, повторные попытки не ставят выходы в очередь', async () => {
