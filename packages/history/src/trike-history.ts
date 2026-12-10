@@ -62,6 +62,7 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
   private restoreTimer: number | null = null;
   private exitTimer: number | null = null;
   private blockPromptV4: TBlockPromptV4 = null;
+  private unblockV4: (() => void) | null = null;
   private blockerV5: TBlockerV5 | null = null;
   private unblockV5: (() => void) | null = null;
   public listen: V extends 4 ? ITrikeHistoryV4['listen'] : ITrikeHistoryV5['listen'];
@@ -650,12 +651,14 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     this.listenersV4.clear();
     this.listenersV5.clear();
     this.navigationListeners.clear();
+    this.unblockV4?.();
     this.unblockV5?.();
   };
   /**
    * Блокировка V4 принимает строку, логическое значение, null или функцию с результатом string, boolean, null или void.
    */
   private blockV4 = (prompt?: TBlockPromptV4): (() => void) => {
+    this.unblockV4?.();
     this.blockPromptV4 = prompt === undefined ? false : prompt;
 
     const handleBeforeUnload = (e: BeforeUnloadEvent): unknown => {
@@ -669,10 +672,15 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
 
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    return () => {
-      this.blockPromptV4 = null;
+    const unblock = (): void => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (this.unblockV4 === unblock) {
+        this.blockPromptV4 = null;
+        this.unblockV4 = null;
+      }
     };
+    this.unblockV4 = unblock;
+    return unblock;
   };
 
   /**
