@@ -22,6 +22,15 @@ export function checkPublicTypes(store: ITrikeNavigationStore) {
   const e: ITrikeHistoryV5 = new TrikeHistory(store);
   const f: ITrikeHistoryV5 = new TrikeHistory(store, undefined, options);
   void f;
+  const concreteV4 = new TrikeHistory(store, 4);
+  const concreteV5 = new TrikeHistory(store, 5);
+  for (const history of [a, b, concreteV4, concreteV5]) {
+    const href: string = history.createHref('?page=2');
+    history.createHref({ pathname: '/orders', search: '?page=2' });
+    // @ts-expect-error Число не является адресом.
+    history.createHref(42);
+    void href;
+  }
   a.listen(({ location, action }) => {
     void location;
     void action;

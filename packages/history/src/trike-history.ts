@@ -246,8 +246,8 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
   goForward = (): boolean => {
     return this.go(1);
   };
-  createHref(location: Partial<Location>): string {
-    return createPath(location);
+  createHref(location: string | Partial<Location>): string {
+    return typeof location === 'string' ? location : createPath(location);
   }
 
   private serviceComplete = (): void => {
