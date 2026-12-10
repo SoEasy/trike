@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><title>Проверка блокировки переходов</title>
+  <style>
+    body {
+      font: 16px system-ui;
+      max-width: 1000px;
+      margin: 24px auto;
+    }
+    button,
+    input,
+    select {
+      margin: 4px;
+      padding: 8px;
+    }
+    pre {
+      white-space: pre-wrap;
+      background: #f3f5f7;
+      padding: 12px;
+    }
+  </style>
+  <h1>Проверка блокировки переходов</h1>
+  <p>Тестовое подтверждение V4 использует выбранное решение без системного диалога.</p>
+  <label
+    >Версия
+    <select id="version">
+      <option>5</option>
+      <option>4</option>
+    </select></label
+  >
+  <label
+    >Блокировка
+    <select id="decision">
+      <option value="off">Выключена</option>
+      <option value="deny">Запретить</option>
+      <option value="allow">Разрешить</option>
+    </select></label
+  >
+  <label>Путь <input id="path" value="/a" /></label>
+  <button id="reset">Новая история</button
+  ><button id="push">Push</button
+  ><button id="replace">Replace</button>
+  <button id="back">Back</button
+  ><button id="forward">Forward</button>
+  <button id="native-back">Браузерный Back</button
+  ><button id="native-forward">Браузерный Forward</button>
+  <button id="clear">Очистить журнал</button
+  ><button id="refresh">Обновить</button>
+  <pre id="status"></pre>
+  <script type="module" src="/blocker.ts"></script>
+</html>
