@@ -26,6 +26,12 @@ export function checkPublicTypes(store: ITrikeNavigationStore) {
     void location;
     void action;
   });
+  b.block();
+  b.block(undefined);
+  b.block(false);
+  b.block(() => true);
+  // @ts-expect-error Поддержка void в публичном типе запланирована в отдельном изменении.
+  b.block(() => {});
   const results: boolean[] = [c.back(), c.goBack(), c.go(-1), d.forward(), e.goForward()];
   // @ts-expect-error Глобальная опция удалена, нужен третий параметр драйвера.
   createLinearNavigationStore({ canLeaveBack: false });

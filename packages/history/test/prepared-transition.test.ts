@@ -137,7 +137,7 @@ describe('Подготовленные переходы', () => {
     if (version === 4)
       history.block((target, action) => {
         seen.push({ action, location: target as ReturnType<typeof location> });
-        return false;
+        return true;
       });
     else {
       const install = () => {
@@ -211,7 +211,7 @@ describe('Подготовленные переходы', () => {
       history.block((target, action) => {
         expect(action).toBe(Action.Pop);
         targets.push(target);
-        return allow ? false : 'deny';
+        return allow ? true : 'deny';
       });
     else {
       const install = () => {

@@ -657,10 +657,10 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
    * Сигнатура: block(prompt?: string | boolean | ((location, action) => string | boolean | null))
    */
   private blockV4 = (prompt?: TBlockPromptV4): (() => void) => {
-    this.blockPromptV4 = prompt ?? true;
+    this.blockPromptV4 = prompt === undefined ? false : prompt;
 
     const handleBeforeUnload = (e: BeforeUnloadEvent): unknown => {
-      if (this.blockPromptV4) {
+      if (this.blockPromptV4 !== null) {
         e.preventDefault();
         const message = typeof this.blockPromptV4 === 'string' ? this.blockPromptV4 : '';
         e.returnValue = message;
@@ -734,27 +734,16 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
 
   private confirmNavigation = (location: Location, action: Action, retry: () => void): boolean => {
     if (this.version === 4) {
-      // В V4 блокировка использует запрос подтверждения
-      if (!this.blockPromptV4) {
-        return true;
-      }
-
-      let message: string | boolean | null;
+      let message: string | boolean | null | undefined;
 
       if (typeof this.blockPromptV4 === 'function') {
-        // Вызывает функцию подтверждения с текущей локацией и действием
+        // Вызывает функцию подтверждения с целевой локацией и действием
         message = this.blockPromptV4(location, action);
       } else {
         message = this.blockPromptV4;
       }
 
-      // Значения null и false разрешают переход
-      if (message === null || message === false) {
-        return true;
-      }
-
-      const confirmMessage = typeof message === 'string' ? message : 'Are you sure you want to leave this page?';
-      return window.confirm(confirmMessage);
+      return typeof message === 'string' ? window.confirm(message) : message !== false;
     } else {
       if (!this.blockerV5) return true;
       this.blockerV5({ action, location, retry });
