@@ -1,12 +1,12 @@
-import { StaleNavigationTransitionError } from './types';
 import type { Location } from 'history';
-import type {
-  ITrikeNavigationStore,
-  TNavigationStoreGoResult,
-  TNavigationStorePushResult,
-  TTrikeIndex,
-  TNavigationStoreCommand,
-  TPreparedNavigationTransition,
+import {
+  type ITrikeNavigationStore,
+  StaleNavigationTransitionError,
+  type TNavigationStoreCommand,
+  type TNavigationStoreGoResult,
+  type TNavigationStorePushResult,
+  type TPreparedNavigationTransition,
+  type TTrikeIndex,
 } from './types';
 
 export type TLinearNavigationEntry = {
@@ -53,14 +53,15 @@ export class LinearNavigationStore implements ITrikeNavigationStore<TLinearNavig
         : command.type === 'replace'
           ? 0
           : (result as TNavigationStoreGoResult<TLinearNavigationState>).actualDelta;
-    let used = false;
+    let isUsed = false;
     return {
       targetLocation,
       actualDelta,
-      commit: () => {
-        if (used || this.revision !== revision)
-          throw new StaleNavigationTransitionError('LinearNavigationStore: stale or already committed transition');
-        used = true;
+      commit: (): ReturnType<TPreparedNavigationTransition<TLinearNavigationState>['commit']> => {
+        if (isUsed || this.revision !== revision) {
+throw new StaleNavigationTransitionError('LinearNavigationStore: stale or already committed transition');
+}
+        isUsed = true;
         this.resumeSession(result.navigationState);
         return result;
       },

@@ -1,29 +1,29 @@
-import { StaleNavigationTransitionError } from './types';
 import { Action, type Location } from 'history';
-import type {
-  ITrikeHistoryV4,
-  ITrikeHistoryV5,
-  ITrikeNavigationStore,
-  TBlockPromptV4,
-  TBlockerV5,
-  TCanLeaveGuard,
-  THistoryVersion,
-  TListenerV4,
-  TListenerV5,
-  TLocationDestinationV4,
-  TNavigationDirection,
-  TNavigationEvent,
-  TNavigationListener,
-  TNavigationResult,
-  TNavigationSource,
-  TNavigationStoreState,
-  TNavigationStoreCommand,
-  TNavigationStoreGoResult,
-  TPreparedNavigationTransition,
-  TTrikeHistoryByVersion,
-  TTrikeHistoryOptions,
-  TTrikeIndex,
-  TTrikeInternalState,
+import {
+  type ITrikeHistoryV4,
+  type ITrikeHistoryV5,
+  type ITrikeNavigationStore,
+  StaleNavigationTransitionError,
+  type TBlockPromptV4,
+  type TBlockerV5,
+  type TCanLeaveGuard,
+  type THistoryVersion,
+  type TListenerV4,
+  type TListenerV5,
+  type TLocationDestinationV4,
+  type TNavigationDirection,
+  type TNavigationEvent,
+  type TNavigationListener,
+  type TNavigationResult,
+  type TNavigationSource,
+  type TNavigationStoreCommand,
+  type TNavigationStoreGoResult,
+  type TNavigationStoreState,
+  type TPreparedNavigationTransition,
+  type TTrikeHistoryByVersion,
+  type TTrikeHistoryOptions,
+  type TTrikeIndex,
+  type TTrikeInternalState,
 } from './types';
 import {
   createLocationFromWindowUrl,
@@ -122,10 +122,16 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     this.invalidateAttempt();
     this.runWhenReady(() => {
       const location = this.makeLocation(path, state);
-      const plan = this.prepareAllowed({ type: 'push', location }, Action.Push, () => this.push(path, state));
-      if (!plan) return;
+      const plan = this.prepareAllowed({ type: 'push', location }, Action.Push, () => {
+ this.push(path, state); 
+});
+      if (!plan) {
+return;
+}
       this.ensureBlockingEntry(() => {
-        if (!this.commitPlan(plan)) return;
+        if (!this.commitPlan(plan)) {
+return;
+}
         this.invalidateAttempt();
         const from = this.position();
         this.rootSnapshotGeneration = -1;
@@ -150,10 +156,16 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     this.invalidateAttempt();
     this.runWhenReady(() => {
       const location = this.makeLocation(path, state);
-      const plan = this.prepareAllowed({ type: 'replace', location }, Action.Replace, () => this.replace(path, state));
-      if (!plan) return;
+      const plan = this.prepareAllowed({ type: 'replace', location }, Action.Replace, () => {
+ this.replace(path, state); 
+});
+      if (!plan) {
+return;
+}
       this.ensureBlockingEntry(() => {
-        if (!this.commitPlan(plan)) return;
+        if (!this.commitPlan(plan)) {
+return;
+}
         this.invalidateAttempt();
         const from = this.position();
         this.rootSnapshotGeneration = -1;
@@ -205,33 +217,44 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       });
       return false;
     }
-    const plan = this.prepareAllowed({ type: 'go', n, fromIndex: this._currentIndex }, Action.Pop, () => this.go(n));
-    if (!plan) return false;
+    const plan = this.prepareAllowed({ type: 'go', n, fromIndex: this._currentIndex }, Action.Pop, () => {
+return this.go(n)
+});
+    if (!plan) {
+return false;
+}
     if (plan.actualDelta === 0) {
-      if (n >= 0 || this.canHandleBack) return false;
-      if (this.traversal || this.restoring) return this.requestLeave('programmatic');
-      let accepted = false;
+      if (n >= 0 || this.canHandleBack) {
+return false;
+}
+      if (this.traversal || this.restoring) {
+return this.requestLeave('programmatic');
+}
+      let isAccepted = false;
       this.ensureBlockingEntry(() => {
-        accepted = this.requestLeave('programmatic');
+        isAccepted = this.requestLeave('programmatic');
       });
-      return accepted;
+      return isAccepted;
     }
     const from = this.position();
-    let accepted = false;
-    this.ensureBlockingEntry(() =>
-      this.runWhenReady(() => {
+    let isAccepted = false;
+    this.ensureBlockingEntry(() => {
+ this.runWhenReady(() => {
         const result = this.commitPlan(plan) as TNavigationStoreGoResult<S> | null;
-        if (!result) return;
-        accepted = true;
+        if (!result) {
+return;
+}
+        isAccepted = true;
         this.invalidateAttempt();
         this._location = result.targetLocation;
         this._action = Action.Pop;
         this.settleCursor(() => {
           this.notify(from, n < 0 ? 'back' : 'forward', 'programmatic', true);
         });
-      })
+      }); 
+}
     );
-    return accepted;
+    return isAccepted;
   };
 
   back = (): boolean => {
@@ -261,8 +284,9 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       return { pathname, search: '', hash: '', ...parsePath(path), key, state: this.version === 5 ? state ?? null : state };
     }
     if (this.version === 4) {
-      const normalize = (value: string | undefined, prefix: string) =>
-        value ? (value.startsWith(prefix) ? value : prefix + value) : '';
+      const normalize = (value: string | undefined, prefix: string): string => {
+return value ? (value.startsWith(prefix) ? value : prefix + value) : ''
+};
       return {
         pathname: path.pathname || this._location.pathname,
         search: normalize(path.search, '?'),
@@ -275,8 +299,8 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
   }
   private navigationPath(location: Location): string {
     const { pathname = '/', search, hash } = location;
-    return pathname + (search ? (search.startsWith('?') ? search : '?' + search) : '') +
-      (hash ? (hash.startsWith('#') ? hash : '#' + hash) : '');
+    return pathname + (search ? (search.startsWith('?') ? search : `?${  search}`) : '') +
+      (hash ? (hash.startsWith('#') ? hash : `#${  hash}`) : '');
   }
   private position(): TPosition {
     return { index: this._currentIndex, location: this._location };
@@ -414,16 +438,22 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
       plan = this.prepareAllowed(
         { type: 'browser', fromIndex: from.index, toIndex: arrived },
         Action.Pop,
-        (delta) => this.go(delta)
+        (delta) => {
+return this.go(delta)
+}
       );
     } catch (error) {
-      this.moveTo(from.index, () => this.drainOperations());
+      this.moveTo(from.index, () => {
+ this.drainOperations(); 
+});
       throw error;
     } finally {
       this.blockingBrowserPop = false;
     }
     if (!plan) {
-      this.moveTo(from.index, () => this.drainOperations());
+      this.moveTo(from.index, () => {
+ this.drainOperations(); 
+});
       return;
     }
     if (plan.actualDelta === 0) {
@@ -745,8 +775,14 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     retry: (delta: number) => void
   ): TPreparedNavigationTransition<S> | null {
     const plan = this.navigationStore.prepareTransition(command);
-    if ((command.type === 'go' || command.type === 'browser') && plan.actualDelta === 0) return plan;
-    if (this.hasActiveBlocker() && !this.confirmNavigation(plan.targetLocation, action, () => retry(plan.actualDelta))) return null;
+    if ((command.type === 'go' || command.type === 'browser') && plan.actualDelta === 0) {
+return plan;
+}
+    if (this.hasActiveBlocker() && !this.confirmNavigation(plan.targetLocation, action, () => {
+ retry(plan.actualDelta); 
+})) {
+return null;
+}
     return plan;
   }
 
@@ -756,7 +792,9 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
     try {
       return plan.commit();
     } catch (error) {
-      if (error instanceof StaleNavigationTransitionError) return null;
+      if (error instanceof StaleNavigationTransitionError) {
+return null;
+}
       throw error;
     }
   }
@@ -774,7 +812,9 @@ export class TrikeHistory<S extends TNavigationStoreState = TNavigationStoreStat
 
       return typeof message === 'string' ? window.confirm(message) : message !== false;
     } else {
-      if (!this.blockerV5) return true;
+      if (!this.blockerV5) {
+return true;
+}
       this.blockerV5({ action, location, retry });
       return false;
     }

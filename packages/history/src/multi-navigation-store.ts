@@ -1,12 +1,12 @@
-import { StaleNavigationTransitionError } from './types';
 import type { Location } from 'history';
-import type {
-  ITrikeNavigationStore,
-  TNavigationStoreGoResult,
-  TNavigationStorePushResult,
-  TTrikeIndex,
-  TNavigationStoreCommand,
-  TPreparedNavigationTransition,
+import {
+  type ITrikeNavigationStore,
+  StaleNavigationTransitionError,
+  type TNavigationStoreCommand,
+  type TNavigationStoreGoResult,
+  type TNavigationStorePushResult,
+  type TPreparedNavigationTransition,
+  type TTrikeIndex,
 } from './types';
 
 export type TMultiNavigationEntry = {
@@ -38,7 +38,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
   private revision = 0;
   private activeWindowId = '';
   private order: Array<string> = [];
-  private windows: Record<string, TMultiNavigationWindowState> = Object.create(null);
+  private windows: Record<string, TMultiNavigationWindowState> = Object.create(null) as Record<string, TMultiNavigationWindowState>;
   private readonly canLeaveBack: boolean;
 
   constructor(options: TMultiNavigationStoreOptions = {}) {
@@ -139,14 +139,15 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
         : command.type === 'replace'
           ? 0
           : (result as TNavigationStoreGoResult<TMultiNavigationState>).actualDelta;
-    let used = false;
+    let isUsed = false;
     return {
       targetLocation,
       actualDelta,
-      commit: () => {
-        if (used || this.revision !== revision)
-          throw new StaleNavigationTransitionError('MultiNavigationStore: stale or already committed transition');
-        used = true;
+      commit: (): ReturnType<TPreparedNavigationTransition<TMultiNavigationState>['commit']> => {
+        if (isUsed || this.revision !== revision) {
+throw new StaleNavigationTransitionError('MultiNavigationStore: stale or already committed transition');
+}
+        isUsed = true;
         this.resumeSession(result.navigationState);
         return result;
       },
@@ -342,7 +343,7 @@ export class MultiNavigationStore implements ITrikeNavigationStore<TMultiNavigat
 }
 
 function copyWindows(windows: Record<string, TMultiNavigationWindowState>): Record<string, TMultiNavigationWindowState> {
-  const copy: Record<string, TMultiNavigationWindowState> = Object.create(null);
+  const copy: Record<string, TMultiNavigationWindowState> = Object.create(null) as Record<string, TMultiNavigationWindowState>;
   for (const id of Object.keys(windows)) {
     const window = windows[id];
     copy[id] = { ...window, entries: [...window.entries] };
