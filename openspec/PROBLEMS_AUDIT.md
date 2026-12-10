@@ -1,3 +1,40 @@
+# Итог серии изменений Trike — 10 декабря 2026 года
+
+Реализованы 18 changes, всего 103 задачи по `openspec list --json`. Все 18 реализованы агентами Terra и прошли отдельное ревью Terra: замечания исправлены, итог ревью — No findings. Для каждого change отдельный коммит; последний включает эту версию сводки. Основные спеки не синхронизированы, changes не архивированы, push не выполнялся.
+
+Находка №10 закрыта для проверенных модельных сценариев: `go(0)` и недоступный Forward возвращают `false` без событий; логический Back между равными физическими индексами возвращает `true`. Граничный Back при отказе или ожидании гарда возвращает `false`, но немедленно сообщает попытку через `listenNavigation` без `listen`. Принятая синхронная команда ухода возвращает `true`, даже если браузерного назначения нет. `false` в очереди также не гарантирует окончательного отказа. Производственный код для №10 не менялся.
+
+| Change | Коммит |
+| --- | --- |
+| [pass-target-transition-to-blockers](changes/pass-target-transition-to-blockers/implementation.md) | `fb9ed418d5f1` |
+| [fix-transition-blocker-coverage](changes/fix-transition-blocker-coverage/implementation.md) | `ba405cbc9edc` |
+| [support-deferred-blocker-retry](changes/support-deferred-blocker-retry/implementation.md) | `974b0c079249` |
+| [align-history-v4-blocking-semantics](changes/align-history-v4-blocking-semantics/implementation.md) | `de19743b5151` |
+| [allow-void-v4-block-prompts](changes/allow-void-v4-block-prompts/implementation.md) | `cd0e21ff294f` |
+| [clean-up-v4-blockers-on-destroy](changes/clean-up-v4-blockers-on-destroy/implementation.md) | `b78911636694` |
+| [support-location-object-navigation](changes/support-location-object-navigation/implementation.md) | `c867f03b1ddb` |
+| [preserve-pathname-for-search-hash](changes/preserve-pathname-for-search-hash/implementation.md) | `9e446d95e7e8` |
+| [support-string-create-href](changes/support-string-create-href/implementation.md) | `16136c65dbff` |
+| [harden-window-registry-keys](changes/harden-window-registry-keys/implementation.md) | `da7633e61ff0` |
+| [validate-window-prefix-format](changes/validate-window-prefix-format/implementation.md) | `d03f9b1e05c1` |
+| [normalize-multi-window-fallback-paths](changes/normalize-multi-window-fallback-paths/implementation.md) | `f00f0ada5591` |
+| [declare-history-types-dependency](changes/declare-history-types-dependency/implementation.md) | `e91723f2a973` |
+| [verify-service-bounce-url](changes/verify-service-bounce-url/implementation.md) | `5e38b7a1f3ce` |
+| [ensure-browser-back-rollback](changes/ensure-browser-back-rollback/implementation.md) | `d290cf7f6638` |
+| [verify-prepared-history-positions](changes/verify-prepared-history-positions/implementation.md) | `51ed880f100c` |
+| [verify-navigation-event-metadata](changes/verify-navigation-event-metadata/implementation.md) | `ef5919af2326` |
+| [verify-navigation-result-semantics](changes/verify-navigation-result-semantics/implementation.md) | Коммит с этой версией сводки |
+
+## Текущие проверки
+
+Полный набор: 176 runtime-тестов, проверка типов, прямой TypeScript линейного демо и сборка прошли. OpenSpec: 103/103 задачи и строгая проверка 22/22 артефактов. Изолированный потребитель свежего tarball проверен в №16.
+
+В IAB проверены сценарии, описанные в implementation соответствующих changes. Системный диалог подтверждения V4 контролировался тестовым стендом; модельные и браузерные проверки не охватывают все браузеры, пользовательскую активацию и BFCache.
+
+Ниже — историческое исследование 9 декабря и промежуточные выводы; состояния в его таблице относятся к тому этапу, а не к текущему результату.
+
+---
+
 # Исследование проблем Trike
 
 Проверен текущий код на основе `2d153fa5bfaa`. Дата: 9 декабря 2026 года.
@@ -7,7 +44,7 @@
 
 Следующие разделы до раздела реализации описывают результаты исследования и проектные предложения на 9 декабря, а не текущий статус реализации. На тот момент согласовано архитектурное решение №7: обязательный prepareTransition + commit; код, зависимости, тесты, основные спеки и архив исследованием не изменялись. Формулировки и номера строк старого списка местами устарели; актуальные ссылки и ограничения приведены в investigation каждого change.
 
-## Реализация на 10 декабря 2026 года
+## Историческая промежуточная сводка реализации
 
 Реализованы и прошли независимую проверку 13 изменений: №3, 5–8, 11–18. Проверочные изменения №2, 4, 9 и 10 остаются в работе.
 
@@ -70,4 +107,4 @@
 
 `openspec validate --all --strict --json`: **22/22 успешно** — 18 changes и 4 основные спеки, ошибок нет. У всех changes обязательные артефакты имеют статус done; specs пяти проверочных изменений явно skipped. Дополнительная проверка MODIFIED-требований не обнаружила потерянных имён прежних сценариев.
 
-SHA-256 всех 77 отслеживаемых файлов и исходного PROBLEMS совпали со снимком начала исследования. HEAD и индекс не изменились. Новые файлы ограничены 18 каталогами changes и этой сводкой; staging, коммит, синхронизация основных спек и архивирование не выполнялись.
+На этапе исследования 9 декабря SHA-256 всех 77 отслеживаемых файлов и исходного PROBLEMS совпали со снимком начала исследования. На этом этапе HEAD и индекс не изменились. Новые файлы ограничены 18 каталогами changes и этой сводкой; staging, коммит, синхронизация основных спек и архивирование не выполнялись.
